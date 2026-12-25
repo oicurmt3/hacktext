@@ -35,7 +35,7 @@
 
     function renderScore(data) {
         const bar = el('div', 'scorebar');
-        bar.append(el('div', 'grade g-' + data.grade.toLowerCase(), data.score + '%'));
+        bar.append(el('div', 'grade g-' + data.grade.toLowerCase(), String(data.score)));
         const meta = el('div', 'score-meta');
         meta.append(el('div', 'score-number', 'Score ' + data.score + ' / 100'));
         const counts = el('div', 'counts');
@@ -275,7 +275,7 @@
                 el('span', 'history-url', (entry.target && entry.target.url) || entry.url || '')
             );
             const right = el('div', 'history-right');
-            if (entry.grade) right.append(el('span', 'grade-mini g-' + entry.grade.toLowerCase(), entry.grade));
+            if (entry.grade) right.append(el('span', 'grade-mini g-' + entry.grade.toLowerCase(), String(entry.score)));
             const c = entry.counts || {};
             right.append(el('span', 'history-counts', 'H' + (c.high || 0) + ' · M' + (c.medium || 0) + ' · L' + (c.low || 0)));
             view.append(meta, right);
