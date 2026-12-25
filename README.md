@@ -2,8 +2,11 @@
 
 A plain-PHP web app that scans a website you own (or may test) and reports
 security and privacy issues, then asks the **DeepSeek AI** for a second opinion.
+Results can be copied to the clipboard, and every scan is kept in a local
+history log.
 
-Nothing is stored. No database, no account, no tracking.
+No database, no account, no tracking. The only thing stored is your own scan
+history, in a protected `data/` directory.
 
 ## Only scan sites you own
 
@@ -14,17 +17,32 @@ most places — the UI makes you confirm you have permission before every scan.
 
 ## What it checks
 
-- **HTTPS & TLS** — is the site HTTPS, does `http://` redirect, HSTS, and TLS
-  certificate expiry.
+- **HTTPS & TLS** — HTTPS, `http://`→`https://` redirect, HSTS, certificate
+  expiry, the negotiated TLS version/cipher, and whether TLS 1.0/1.1 are still
+  accepted.
 - **Security headers** — CSP, X-Content-Type-Options, X-Frame-Options,
-  Permissions-Policy, COOP/CORP.
+  Permissions-Policy, COOP/CORP, and CORS (wildcard and reflected-origin checks).
 - **Cookies** — `Secure`, `HttpOnly` and `SameSite` flags.
 - **Information disclosure** — server/technology version headers.
+- **Content & third-party** — mixed content, forms over HTTPS, Subresource
+  Integrity, security.txt, privacy-policy link, and canvas/font-fingerprinting
+  heuristics.
 - **Privacy & tracking** — Referrer-Policy and 20 common third-party trackers.
 - **Exposed files & directories** — `.env`, `.git`, backups, configs, debug logs,
   and directory listings.
+- **Open ports** — a TCP connect check of common ports (FTP, SSH, HTTP, MySQL,
+  PostgreSQL, and alt web ports).
+- **Email & DNS** — SPF, DMARC and CAA records.
 - **Injection detection (safe)** — reflected input (possible XSS) using an inert
   marker, and SQL-injection using only a single quote and error observation.
+
+## Copy report & history
+
+Every scan shows a **Copy report** button that puts a plain-text version of the
+full report (findings + AI analysis) on your clipboard. Past scans are listed
+under **Scan history** — click one to reopen its report, or clear the log.
+History is stored server-side in `data/history.json` (blocked by `data/.htaccess`
+and git-ignored).
 
 ## The DeepSeek AI analyst
 
@@ -67,9 +85,12 @@ bundled at `inc/cacert.pem`.
 
 - `index.php` — the UI.
 - `scan.php` — JSON endpoint that runs a scan.
+- `history.php` — JSON endpoint that lists, clears and deletes history.
 - `inc/config.php` — settings and the `.env` reader.
 - `inc/bootstrap.php` — helpers.
 - `inc/http.php` — curl client with an SSRF guard, byte cap and TLS info.
 - `inc/scanner.php` — all the checks.
 - `inc/deepseek.php` — the DeepSeek analyst.
+- `inc/history.php` — scan-history storage.
+- `data/` — history file (denied by `.htaccess`).
 - `assets/` — styles and the safe (textContent-only) renderer.

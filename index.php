@@ -63,6 +63,15 @@ render_head('Scanner');
     <div id="report"></div>
 </section>
 
+<section id="history" class="history" aria-labelledby="history-title">
+    <h2 id="history-title">Scan history</h2>
+    <div class="history-toolbar">
+        <button id="history-clear" type="button" class="secondary">Clear history</button>
+    </div>
+    <ul id="history-list" class="history-list"></ul>
+    <p id="history-empty" class="hint" hidden>No scans yet.</p>
+</section>
+
 <script>
 window.HACKTEXT = { aiAvailable: <?= $aiAvailable ? 'true' : 'false' ?> };
 </script>

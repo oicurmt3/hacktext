@@ -239,6 +239,13 @@ function http_fetch(string $url, array $opts = []): array
         return $len;
     };
 
+    $httpHeaders = array_merge(
+        [
+            'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language: en',
+        ],
+        is_array($opts['headers'] ?? null) ? $opts['headers'] : []
+    );
     curl_setopt_array($ch, [
         CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_NOBODY => $method === 'HEAD',
@@ -253,10 +260,7 @@ function http_fetch(string $url, array $opts = []): array
         CURLOPT_USERAGENT => $ua,
         CURLOPT_HEADERFUNCTION => $headerFn,
         CURLOPT_WRITEFUNCTION => $writeFn,
-        CURLOPT_HTTPHEADER => [
-            'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language: en',
-        ],
+        CURLOPT_HTTPHEADER => $httpHeaders,
     ]);
     if ($caBundle !== '' && is_file($caBundle)) {
         curl_setopt($ch, CURLOPT_CAINFO, $caBundle);

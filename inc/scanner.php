@@ -167,6 +167,121 @@ function check_hsts(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * TLS version / cipher negotiation
+ * ------------------------------------------------------------------ */
+
+/**
+ * Open a TLS connection and read the negotiated protocol and cipher. This is
+ * the only reliable way to see which TLS version the server actually picks.
+ */
+function check_tls_version(array $ctx): array
+{
+    $findings = [];
+    if (($ctx['scheme'] ?? '') !== 'https') {
+        return $findings; // plain-HTTP targets are already flagged elsewhere
+    }
+    $host = (string) ($ctx['host'] ?? '');
+    if ($host === '') {
+        return $findings;
+    }
+    $port = (int) (parse_url($ctx['final_url'], PHP_URL_PORT) ?: 443);
+
+    $context = stream_context_create([
+        'ssl' => [
+            'verify_peer' => false,
+            'verify_peer_name' => false,
+            'allow_self_signed' => true,
+            'SNI_enabled' => true,
+            'peer_name' => $host,
+        ],
+    ]);
+    $errno = 0;
+    $errstr = '';
+    $conn = @stream_socket_client("ssl://{$host}:{$port}", $errno, $errstr, 10, STREAM_CLIENT_CONNECT, $context);
+    if ($conn === false) {
+        return $findings; // could not negotiate TLS for a version probe — not critical
+    }
+    $meta = stream_get_meta_data($conn);
+    fclose($conn);
+
+    $protocol = (string) ($meta['crypto']['protocol'] ?? '');
+    $cipher = (string) ($meta['crypto']['cipher_name'] ?? '');
+    if ($protocol === '') {
+        return $findings;
+    }
+
+    if (preg_match('~1\.0|1\.1~', $protocol)) {
+        $findings[] = finding(
+            'high',
+            'TLS ' . $protocol . ' in use (obsolete)',
+            'The server negotiated ' . $protocol . ', which is deprecated and open to modern attacks.',
+            'Disable TLS 1.0 and 1.1 and allow only TLS 1.2 and 1.3.'
+        );
+    } elseif (stripos($protocol, '1.3') !== false) {
+        $findings[] = okf('TLS ' . $protocol . ' in use', 'Negotiated ' . $protocol . ' with cipher ' . ($cipher !== '' ? $cipher : 'unknown') . '.');
+    } else {
+        $findings[] = finding('low', 'TLS ' . $protocol . ' in use (1.3 preferred)', 'Negotiated ' . $protocol . ' with cipher ' . ($cipher !== '' ? $cipher : 'unknown') . '. TLS 1.3 is newer and faster.', 'Enable TLS 1.3 on the server where possible.');
+    }
+
+    if ($cipher !== '' && preg_match('~(RC4|DES|3DES|NULL|EXPORT|CBC)~i', $cipher)) {
+        $findings[] = finding('medium', 'Weak TLS cipher negotiated', 'The connection used cipher "' . $cipher . '", which is considered weak.', 'Prefer AEAD suites such as AES-GCM or ChaCha20-Poly1305 and disable CBC/RC4/DES ciphers.');
+    }
+
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
+ * Open ports
+ * ------------------------------------------------------------------ */
+
+function port_services(): array
+{
+    return [
+        21 => 'FTP',
+        22 => 'SSH',
+        80 => 'HTTP',
+        443 => 'HTTPS',
+        3306 => 'MySQL',
+        5432 => 'PostgreSQL',
+        8080 => 'HTTP (alt)',
+        8443 => 'HTTPS (alt)',
+    ];
+}
+
+function check_ports(array $ctx): array
+{
+    $findings = [];
+    $host = (string) ($ctx['host'] ?? '');
+    if ($host === '' || !function_exists('fsockopen')) {
+        return [finding('info', 'Port scan unavailable', 'The server cannot run a TCP port scan.', '')];
+    }
+
+    $open = [];
+    foreach (port_services() as $port => $name) {
+        $errno = 0;
+        $errstr = '';
+        $fp = @fsockopen($host, $port, $errno, $errstr, 1.0);
+        if ($fp !== false) {
+            $open[$port] = $name;
+            fclose($fp);
+        }
+    }
+
+    foreach ($open as $port => $name) {
+        $findings[] = finding(
+            'info',
+            'Open port ' . $port . ' (' . $name . ')',
+            'TCP port ' . $port . ' is reachable. On shared hosting the port may belong to the host rather than your own site.',
+            'No action needed unless the service is unexpected or unnecessary.'
+        );
+    }
+    if ($open === []) {
+        $findings[] = okf('No common ports open', 'None of the checked common ports responded to a TCP connect.');
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
  * Security headers
  * ------------------------------------------------------------------ */
 
@@ -718,6 +833,389 @@ function html_extract(array $ctx): array
     return $out;
 }
 
+/** Parse an HTML body once (null when empty or unparseable). */
+function html_doc(string $body): ?DOMDocument
+{
+    if ($body === '') {
+        return null;
+    }
+    $doc = new DOMDocument();
+    $prev = libxml_use_internal_errors(true);
+    $loaded = $doc->loadHTML('<?xml encoding="UTF-8">' . $body, LIBXML_NOWARNING | LIBXML_NOERROR);
+    libxml_clear_errors();
+    libxml_use_internal_errors($prev);
+    return $loaded ? $doc : null;
+}
+
+function check_cors(array $ctx): array
+{
+    $findings = [];
+    $acao = header_first($ctx['headers'], 'access-control-allow-origin');
+    $creds = strtolower(header_first($ctx['headers'], 'access-control-allow-credentials'));
+
+    if ($acao === '') {
+        $findings[] = okf('No CORS headers (same-origin by default)', 'Cross-origin reads are not allowed, which is the safe default.');
+        return $findings;
+    }
+    if ($acao === '*') {
+        if ($creds === 'true') {
+            $findings[] = finding('high', 'CORS allows any origin, with credentials', 'Access-Control-Allow-Origin: * combined with Access-Control-Allow-Credentials: true lets any site read authenticated responses.', 'Never combine a wildcard origin with credentials; allow only explicit origins.');
+        } else {
+            $findings[] = finding('low', 'CORS allows any origin', 'Access-Control-Allow-Origin: * lets any website read this response — only safe for public, non-sensitive data.', 'Restrict to explicit origins if the data is not public.');
+        }
+        return $findings;
+    }
+
+    // Specific origin(s): test whether an arbitrary Origin is reflected back.
+    $probe = http_fetch($ctx['final_url'], ['headers' => ['Origin: https://hacktext-test.invalid']]);
+    $reflected = header_first($probe['headers'], 'access-control-allow-origin');
+    if ($reflected !== '' && strtolower($reflected) === 'https://hacktext-test.invalid') {
+        $findings[] = finding(
+            $creds === 'true' ? 'high' : 'medium',
+            'CORS reflects any origin',
+            'The server echoed an arbitrary Origin back in Access-Control-Allow-Origin' . ($creds === 'true' ? ', and credentials are allowed, so authenticated data is exposed' : '') . '.',
+            'Allow only explicit, trusted origins and never echo the request Origin.'
+        );
+    } else {
+        $findings[] = okf('CORS is restricted', 'Access-Control-Allow-Origin: ' . $acao);
+    }
+    return $findings;
+}
+
+function check_mixed_content(array $ctx): array
+{
+    $findings = [];
+    if (($ctx['scheme'] ?? '') !== 'https') {
+        return $findings;
+    }
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+
+    $active = [];
+    $passive = [];
+    foreach ($doc->getElementsByTagName('script') as $el) {
+        $src = (string) $el->getAttribute('src');
+        if (preg_match('~^http://~i', $src)) $active[] = $src;
+    }
+    foreach ($doc->getElementsByTagName('iframe') as $el) {
+        $src = (string) $el->getAttribute('src');
+        if (preg_match('~^http://~i', $src)) $active[] = $src;
+    }
+    foreach ($doc->getElementsByTagName('link') as $el) {
+        if (!str_contains(strtolower((string) $el->getAttribute('rel')), 'stylesheet')) continue;
+        $href = (string) $el->getAttribute('href');
+        if (preg_match('~^http://~i', $href)) $active[] = $href;
+    }
+    foreach (['img', 'audio', 'video', 'source'] as $tag) {
+        foreach ($doc->getElementsByTagName($tag) as $el) {
+            $src = (string) $el->getAttribute('src');
+            if (preg_match('~^http://~i', $src)) $passive[] = $src;
+        }
+    }
+    $active = array_values(array_unique($active));
+    $passive = array_values(array_unique($passive));
+
+    if ($active !== []) {
+        $findings[] = finding('high', count($active) . ' active mixed-content resource(s)', 'Scripts, styles or iframes are loaded over http:// on a secure page, so the browser may block them or an attacker could tamper with them. Example: ' . $active[0], 'Serve these resources over https://.');
+    }
+    if ($passive !== []) {
+        $findings[] = finding('low', count($passive) . ' passive mixed-content resource(s)', 'Images or media load over http:// on a secure page. Example: ' . $passive[0], 'Serve these resources over https://.');
+    }
+    if ($active === [] && $passive === []) {
+        $findings[] = okf('No mixed content', 'All resources on this secure page are loaded over HTTPS.');
+    }
+    return $findings;
+}
+
+function check_forms_https(array $ctx): array
+{
+    $findings = [];
+    if (($ctx['scheme'] ?? '') !== 'https') {
+        return $findings;
+    }
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+    $insecure = [];
+    foreach ($doc->getElementsByTagName('form') as $form) {
+        $action = (string) $form->getAttribute('action');
+        if ($action === '' || str_starts_with($action, '//')) {
+            continue; // relative or protocol-relative — inherits the page's https
+        }
+        if (strtolower((string) parse_url($action, PHP_URL_SCHEME)) === 'http') {
+            $insecure[] = $action;
+        }
+    }
+    if ($insecure !== []) {
+        $findings[] = finding('high', 'Form submits over plain HTTP', 'A form on this secure page posts to http:// (' . implode(', ', array_slice($insecure, 0, 2)) . '), so submitted data travels unencrypted.', 'Use a relative or https:// form action.');
+    } else {
+        $findings[] = okf('Forms submit over HTTPS', 'No form on this page posts to a plain http:// address.');
+    }
+    return $findings;
+}
+
+function check_sri(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+    $host = (string) ($ctx['host'] ?? '');
+    $missing = [];
+    foreach ($doc->getElementsByTagName('script') as $el) {
+        $src = (string) $el->getAttribute('src');
+        if ($src === '') continue;
+        $sh = strtolower((string) parse_url($src, PHP_URL_HOST));
+        if ($sh === '' || $sh === $host) continue; // relative or same-origin
+        if ((string) $el->getAttribute('integrity') === '') $missing[] = $src;
+    }
+    foreach ($doc->getElementsByTagName('link') as $el) {
+        if (!str_contains(strtolower((string) $el->getAttribute('rel')), 'stylesheet')) continue;
+        $href = (string) $el->getAttribute('href');
+        if ($href === '') continue;
+        $hh = strtolower((string) parse_url($href, PHP_URL_HOST));
+        if ($hh === '' || $hh === $host) continue;
+        if ((string) $el->getAttribute('integrity') === '') $missing[] = $href;
+    }
+    $missing = array_values(array_unique($missing));
+    if ($missing !== []) {
+        $findings[] = finding('low', count($missing) . ' external script(s)/stylesheet(s) without Subresource Integrity', 'Cross-origin assets load without an integrity attribute, so a compromised CDN could inject code. Example: ' . $missing[0], 'Add integrity="sha384-…" (and crossorigin) to external scripts and styles.');
+    } else {
+        $findings[] = okf('External scripts/styles are integrity-checked', 'Cross-origin scripts and styles carry an integrity attribute (or none are loaded).');
+    }
+    return $findings;
+}
+
+function check_privacy_policy(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+    $found = false;
+    foreach ($doc->getElementsByTagName('a') as $a) {
+        $text = strtolower((string) $a->textContent);
+        $href = strtolower((string) $a->getAttribute('href'));
+        if (str_contains($text, 'privacy') || str_contains($href, 'privacy')) {
+            $found = true;
+            break;
+        }
+    }
+    if (!$found) {
+        $findings[] = finding('low', 'No privacy-policy link found', 'The page does not link to a privacy policy, which privacy laws (GDPR, CCPA) generally require when you collect data.', 'Publish a privacy policy and link to it, usually in the footer.');
+    } else {
+        $findings[] = okf('Privacy policy linked', 'A privacy-policy link was found on the page.');
+    }
+    return $findings;
+}
+
+function check_canvas_fingerprinting(array $ctx): array
+{
+    $findings = [];
+    $body = (string) $ctx['body'];
+    if ($body === '') {
+        return $findings;
+    }
+    $inline = '';
+    $external = [];
+    $doc = html_doc($body);
+    if ($doc !== null) {
+        foreach ($doc->getElementsByTagName('script') as $el) {
+            $src = (string) $el->getAttribute('src');
+            if ($src !== '') {
+                $external[] = $src;
+            } else {
+                $inline .= ' ' . (string) $el->textContent;
+            }
+        }
+    }
+    $hay = strtolower($inline);
+    $canvas = str_contains($hay, 'getcontext') && (str_contains($hay, 'todataurl') || str_contains($hay, 'getimagedata'));
+    $font = str_contains($hay, 'document.fonts') || str_contains($hay, 'fonts.check') || str_contains($hay, 'fonts.load');
+    $fingerprintLib = false;
+    foreach ($external as $src) {
+        if (stripos($src, 'fingerprint') !== false || stripos($src, 'clientjs') !== false || stripos($src, 'evercookie') !== false) {
+            $fingerprintLib = true;
+            break;
+        }
+    }
+    if ($canvas) {
+        $findings[] = finding('medium', 'Possible canvas fingerprinting', 'Inline JavaScript draws to a canvas and reads pixels back (getContext/toDataURL/getImageData) — a common fingerprinting technique.', 'Identify which script does this and decide whether it is necessary.');
+    }
+    if ($font) {
+        $findings[] = finding('low', 'Possible font fingerprinting', 'Inline JavaScript enumerates installed fonts (document.fonts/check/load).', 'Avoid font enumeration.');
+    }
+    if ($fingerprintLib) {
+        $findings[] = finding('medium', 'Fingerprinting library detected', 'A script URL suggests a fingerprinting library such as FingerprintJS.', 'Review whether this third-party script is required.');
+    }
+    if (!$canvas && !$font && !$fingerprintLib) {
+        $findings[] = okf('No obvious fingerprinting', 'No clear canvas, font-enumeration or fingerprint-library patterns in inline scripts.');
+    }
+    return $findings;
+}
+
+function check_securitytxt(array $ctx): array
+{
+    $findings = [];
+    $origin = origin_of($ctx['final_url']);
+    $found = false;
+    foreach (['/.well-known/security.txt', '/security.txt'] as $path) {
+        $res = http_fetch($origin . $path, ['max_bytes' => 65536]);
+        if ($res['status'] === 200) {
+            $found = true;
+            break;
+        }
+    }
+    if ($found) {
+        $findings[] = okf('security.txt present', 'The site publishes a security.txt (RFC 9116) contact for security researchers.');
+    } else {
+        $findings[] = finding('low', 'No security.txt', 'There is no security.txt file, so researchers have no clear channel to report vulnerabilities.', 'Add /.well-known/security.txt with Contact and Expires fields.');
+    }
+    return $findings;
+}
+
+/** Query CAA records portably: dns_get_record first, then DNS-over-HTTPS. */
+function dns_caa_lookup(string $domain): ?array
+{
+    if (defined('DNS_CAA')) {
+        $r = @dns_get_record($domain, DNS_CAA);
+        if ($r !== false) {
+            return is_array($r) ? $r : [];
+        }
+    }
+    // Fallback: Cloudflare DNS-over-HTTPS (returns JSON).
+    if (!function_exists('curl_init')) {
+        return null;
+    }
+    $ch = curl_init('https://cloudflare-dns.com/dns-query?name=' . rawurlencode($domain) . '&type=CAA');
+    if ($ch === false) {
+        return null;
+    }
+    $caBundle = (string) cfg('ca_bundle', '');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 6,
+        CURLOPT_TIMEOUT => 10,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_HTTPHEADER => ['Accept: application/dns-json'],
+    ]);
+    if ($caBundle !== '' && is_file($caBundle)) {
+        curl_setopt($ch, CURLOPT_CAINFO, $caBundle);
+    }
+    $body = curl_exec($ch);
+    curl_close($ch);
+    $json = json_decode((string) $body, true);
+    if (!is_array($json) || ($json['Status'] ?? -1) !== 0) {
+        return null;
+    }
+    $out = [];
+    foreach ((array) ($json['Answer'] ?? []) as $ans) {
+        if (($ans['type'] ?? 0) === 257) {
+            $out[] = $ans;
+        }
+    }
+    return $out;
+}
+
+function check_dns(array $ctx): array
+{
+    $findings = [];
+    $host = (string) ($ctx['host'] ?? '');
+    if ($host === '' || filter_var($host, FILTER_VALIDATE_IP) !== false) {
+        return [finding('info', 'DNS checks skipped', 'The target is an IP address, so SPF/DMARC/CAA do not apply.', '')];
+    }
+    if (!function_exists('dns_get_record')) {
+        return [finding('info', 'DNS checks unavailable', 'The server cannot perform DNS lookups.', '')];
+    }
+    // Email auth is normally published on the apex, not a www. subdomain.
+    $domain = $host;
+    if (str_starts_with($domain, 'www.')) {
+        $domain = substr($domain, 4);
+    }
+
+    $spf = false;
+    foreach (@dns_get_record($domain, DNS_TXT) ?: [] as $rec) {
+        $txt = implode('', (array) ($rec['txt'] ?? []));
+        if (stripos($txt, 'v=spf1') === 0) {
+            $spf = true;
+            break;
+        }
+    }
+    if ($spf) {
+        $findings[] = okf('SPF record present', 'An SPF (v=spf1) record is published for ' . $domain . '.');
+    } else {
+        $findings[] = finding('low', 'No SPF record', 'Without SPF, anyone can spoof email that appears to come from ' . $domain . '.', 'Publish a TXT record starting v=spf1 …');
+    }
+
+    $dmarc = false;
+    foreach (@dns_get_record('_dmarc.' . $domain, DNS_TXT) ?: [] as $rec) {
+        $txt = implode('', (array) ($rec['txt'] ?? []));
+        if (stripos($txt, 'v=DMARC1') === 0) {
+            $dmarc = true;
+            break;
+        }
+    }
+    if ($dmarc) {
+        $findings[] = okf('DMARC record present', 'A DMARC policy is published for ' . $domain . '.');
+    } else {
+        $findings[] = finding('low', 'No DMARC record', 'Without DMARC, spoofed email from ' . $domain . ' is not rejected by receiving servers.', 'Publish a _dmarc TXT record: v=DMARC1; p=…');
+    }
+
+    $caa = dns_caa_lookup($domain);
+    if ($caa === null) {
+        $findings[] = finding('info', 'CAA check unavailable', 'The CAA record could not be queried from this server.', '');
+    } elseif ($caa === []) {
+        $findings[] = finding('low', 'No CAA record', 'Without a CAA record, any certificate authority can issue a certificate for ' . $domain . '.', 'Publish a CAA record naming your certificate authority.');
+    } else {
+        $findings[] = okf('CAA record present', 'A CAA record restricts which certificate authorities may issue for ' . $domain . '.');
+    }
+
+    return $findings;
+}
+
+function check_old_tls(array $ctx): array
+{
+    $findings = [];
+    if (($ctx['scheme'] ?? '') !== 'https' || !function_exists('curl_init')) {
+        return $findings;
+    }
+    $host = (string) ($ctx['host'] ?? '');
+    $port = (int) (parse_url($ctx['final_url'], PHP_URL_PORT) ?: 443);
+    $url = 'https://' . $host . ($port !== 443 ? ':' . $port : '') . '/';
+
+    foreach (['1.0' => CURL_SSLVERSION_TLSv1_0, '1.1' => CURL_SSLVERSION_TLSv1_1] as $label => $sslver) {
+        $ch = curl_init($url);
+        if ($ch === false) {
+            continue;
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_SSLVERSION => $sslver,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_TIMEOUT => 12,
+            CURLOPT_NOBODY => true,
+        ]);
+        $ok = curl_exec($ch);
+        $errno = (int) curl_errno($ch);
+        curl_close($ch);
+        if ($ok !== false && $errno === 0) {
+            $findings[] = finding('high', 'TLS ' . $label . ' is still enabled', 'The server accepted a TLS ' . $label . ' connection, which is obsolete and unsafe.', 'Disable TLS 1.0 and 1.1 on the server.');
+        }
+    }
+    if ($findings === []) {
+        $findings[] = okf('TLS 1.0/1.1 disabled', 'The server did not accept a TLS 1.0 or 1.1 connection (or this client refused to negotiate them).');
+    }
+    return $findings;
+}
+
 /* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
@@ -773,12 +1271,22 @@ function run_scan(string $rawUrl, array $opts = []): array
     ];
 
     $groups = [];
-    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => check_https($ctx)];
-    $groups['headers'] = ['title' => 'Security headers', 'findings' => check_headers($ctx)];
+    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx))];
+    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx))];
     $groups['cookies'] = ['title' => 'Cookies', 'findings' => check_cookies($ctx)];
     $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => check_disclosure($ctx)];
+    $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
+        check_mixed_content($ctx),
+        check_forms_https($ctx),
+        check_sri($ctx),
+        check_securitytxt($ctx),
+        check_privacy_policy($ctx),
+        check_canvas_fingerprinting($ctx),
+    )];
     $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => check_privacy($ctx)];
     $groups['files'] = ['title' => 'Exposed files & directories', 'findings' => check_files($ctx)];
+    $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
+    $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];
     if (!empty($opts['active'])) {
         $groups['injection'] = ['title' => 'Injection detection', 'findings' => check_injection($ctx)];
     }

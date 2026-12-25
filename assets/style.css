@@ -201,3 +201,45 @@ button.primary:disabled { opacity: 0.6; cursor: wait; }
 .error-inline { color: var(--high); font-weight: 600; margin: 0; }
 .logout { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 14px; }
 .logout:hover { color: var(--text); }
+
+button.secondary {
+    font: inherit; font-weight: 600; padding: 9px 16px;
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+}
+button.secondary:hover { background: var(--border); }
+
+.report-toolbar { display: flex; justify-content: flex-end; margin: 4px 0 14px; }
+
+.history { margin-top: 8px; }
+.history-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.history-item { display: flex; align-items: stretch; gap: 8px; }
+.history-entry {
+    flex: 1 1 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    text-align: left; font: inherit; cursor: pointer;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+}
+.history-entry:hover { border-color: var(--brand); }
+.history-meta { display: grid; gap: 2px; min-width: 0; }
+.history-time { color: var(--muted); font-size: 12.5px; }
+.history-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; }
+.history-right { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.history-counts { color: var(--muted); font-size: 12.5px; }
+.history-delete {
+    flex: 0 0 auto; align-self: stretch; width: 36px; cursor: pointer;
+    background: var(--surface-2); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
+}
+.history-delete:hover { color: var(--high); border-color: var(--high); }
+
+.grade-mini {
+    display: inline-block; min-width: 1.7em; text-align: center;
+    padding: 1px 8px; border-radius: 999px; font-weight: 700; color: #fff;
+}
+.grade-mini.g-a { background: var(--ok); }
+.grade-mini.g-b { background: #6aa84f; }
+.grade-mini.g-c { background: #b8860b; }
+.grade-mini.g-d { background: #d2691e; }
+.grade-mini.g-f { background: var(--high); }

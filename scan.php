@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/scanner.php';
 require __DIR__ . '/inc/deepseek.php';
+require __DIR__ . '/inc/history.php';
 
 require_admin(true);
 
@@ -28,4 +29,8 @@ $opts = [
     'active' => !empty($_POST['active']),
 ];
 
-json_out(run_scan($url, $opts));
+$result = run_scan($url, $opts);
+if (!empty($result['ok'])) {
+    $result['history_id'] = history_save($result);
+}
+json_out($result);

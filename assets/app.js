@@ -11,6 +11,7 @@
     if (!form) { return; } // not on the scanner page (e.g. the login page)
 
     const SEV_LABEL = { high: 'High', medium: 'Medium', low: 'Low', info: 'Info', ok: 'Pass' };
+    let lastData = null;
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -28,31 +29,28 @@
     function showError(message) {
         clearReport();
         const card = el('div', 'error-card');
-        const h = el('h2', null, 'Scan failed');
-        const p = el('p', null, message);
-        card.append(h, p);
+        card.append(el('h2', null, 'Scan failed'), el('p', null, message));
         report.append(card);
     }
 
     function renderScore(data) {
         const bar = el('div', 'scorebar');
-        const grade = el('div', 'grade g-' + data.grade.toLowerCase(), data.grade);
+        bar.append(el('div', 'grade g-' + data.grade.toLowerCase(), data.grade));
         const meta = el('div', 'score-meta');
-        meta.append(
-            el('div', 'score-number', 'Score ' + data.score + ' / 100'),
-            el('div', 'counts')
-        );
-        const counts = meta.querySelector('.counts');
+        meta.append(el('div', 'score-number', 'Score ' + data.score + ' / 100'));
+        const counts = el('div', 'counts');
         ['high', 'medium', 'low', 'info', 'ok'].forEach(function (s) {
             if (data.counts[s]) {
                 counts.append(el('span', 'count c-' + s, SEV_LABEL[s] + ': ' + data.counts[s]));
             }
         });
-        bar.append(grade, meta);
+        meta.append(counts);
+        bar.append(meta);
         return bar;
     }
 
     function renderTarget(data) {
+        const wrap = el('div', null);
         const card = el('div', 'target-card');
         const dl = el('dl');
         const t = data.target;
@@ -63,15 +61,10 @@
             ['Resolved IP', (t.ips && t.ips.length ? t.ips.join(', ') : '—')],
             ['Duration', data.meta.duration + ' s'],
         ];
-        rows.forEach(function (row) {
-            dl.append(el('dt', null, row[0]), el('dd', null, row[1]));
-        });
+        rows.forEach(function (row) { dl.append(el('dt', null, row[0]), el('dd', null, row[1])); });
         card.append(dl);
-        const wrap = el('div', null);
         wrap.append(card);
-        if (data.meta.note) {
-            wrap.append(el('p', 'note', data.meta.note));
-        }
+        if (data.meta.note) wrap.append(el('p', 'note', data.meta.note));
         return wrap;
     }
 
@@ -121,14 +114,10 @@
             section.append(el('p', 'ai-warn', 'AI analysis skipped: ' + (ai.error || 'unknown error')));
             return section;
         }
-
-        if (ai.summary) {
-            section.append(el('p', 'ai-summary', ai.summary));
-        }
+        if (ai.summary) section.append(el('p', 'ai-summary', ai.summary));
 
         function renderRisks(title, list) {
             if (!list || !list.length) return;
-            const h = el('h3', null, title);
             const ul = el('ul', 'ai-list');
             list.forEach(function (r) {
                 const li = el('li', 'ai-item sev-' + r.severity);
@@ -145,45 +134,45 @@
                 }
                 ul.append(li);
             });
-            section.append(h, ul);
+            section.append(el('h3', null, title), ul);
         }
 
         renderRisks('Security risks', ai.security);
         renderRisks('Privacy risks', ai.privacy);
 
         if (ai.recommendations && ai.recommendations.length) {
-            const h = el('h3', null, 'Recommendations');
             const ul = el('ul', 'reco');
             ai.recommendations.forEach(function (r) { ul.append(el('li', null, r)); });
-            section.append(h, ul);
+            section.append(el('h3', null, 'Recommendations'), ul);
         }
-
         return section;
     }
 
     function render(data) {
         clearReport();
-        if (data.tls_error) {
-            showError('TLS problem: ' + data.message);
-            return;
-        }
-        if (!data.ok) {
-            showError(data.error || 'Scan failed.');
-            return;
-        }
+        lastData = data;
+        if (data.tls_error) { showError('TLS problem: ' + data.message); return; }
+        if (!data.ok) { showError(data.error || 'Scan failed.'); return; }
+
+        const toolbar = el('div', 'report-toolbar');
+        const copyBtn = el('button', 'secondary', 'Copy report');
+        copyBtn.type = 'button';
+        copyBtn.id = 'copy-button';
+        copyBtn.addEventListener('click', copyReport);
+        toolbar.append(copyBtn);
+
+        report.append(toolbar);
         report.append(renderScore(data));
         report.append(renderTarget(data));
         report.append(renderGroups(data.groups));
-        if (data.ai && data.ai.enabled) {
-            report.append(renderAi(data.ai));
-        }
+        if (data.ai && data.ai.enabled) report.append(renderAi(data.ai));
     }
 
     function progressCycle() {
         const steps = [
             'Scanning…',
             'Checking HTTPS and TLS…',
-            'Checking headers and cookies…',
+            'Checking headers, cookies and ports…',
             'Probing for exposed files…',
             'Running safe injection tests…',
             'Asking the DeepSeek AI…',
@@ -194,6 +183,141 @@
             i = (i + 1) % steps.length;
             progressText.textContent = steps[i];
         }, 2200);
+    }
+
+    /* ---------------- copy report ---------------- */
+
+    function buildReportText(data) {
+        const L = [];
+        L.push('HackText security & privacy report');
+        L.push('================================');
+        L.push('Target: ' + data.target.url);
+        L.push('Final URL: ' + data.target.final_url);
+        L.push('HTTP status: ' + data.target.status);
+        L.push('Score: ' + data.score + '/100 (grade ' + data.grade + ')');
+        L.push('Findings: ' + data.counts.high + ' high, ' + data.counts.medium + ' medium, ' + data.counts.low + ' low, ' + data.counts.info + ' info');
+        L.push('');
+
+        data.groups.forEach(function (g) {
+            L.push('[' + g.title + ']');
+            g.findings.forEach(function (f) {
+                L.push('- [' + f.severity.toUpperCase() + '] ' + f.title);
+                if (f.detail) L.push('    ' + f.detail);
+                if (f.fix) L.push('    Fix: ' + f.fix);
+            });
+            L.push('');
+        });
+
+        const ai = data.ai;
+        if (ai && ai.enabled && ai.ok) {
+            L.push('[DeepSeek AI analysis]');
+            if (ai.summary) L.push(ai.summary);
+            if (ai.security && ai.security.length) {
+                L.push('Security risks:');
+                ai.security.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' — Fix: ' + r.fix : '')); });
+            }
+            if (ai.privacy && ai.privacy.length) {
+                L.push('Privacy risks:');
+                ai.privacy.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' — Fix: ' + r.fix : '')); });
+            }
+            if (ai.recommendations && ai.recommendations.length) {
+                L.push('Recommendations:');
+                ai.recommendations.forEach(function (r) { L.push('- ' + r); });
+            }
+        }
+        return L.join('\n');
+    }
+
+    async function copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (e) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+            document.body.removeChild(ta);
+            return ok;
+        }
+    }
+
+    async function copyReport() {
+        if (!lastData) return;
+        const btn = document.getElementById('copy-button');
+        const ok = await copyText(buildReportText(lastData));
+        if (btn) {
+            const original = btn.textContent;
+            btn.textContent = ok ? 'Copied ✓' : 'Copy failed';
+            setTimeout(function () { btn.textContent = original; }, 1500);
+        }
+    }
+
+    /* ---------------- history ---------------- */
+
+    function renderHistory(entries) {
+        const list = document.getElementById('history-list');
+        const empty = document.getElementById('history-empty');
+        list.replaceChildren();
+        empty.hidden = entries.length > 0;
+
+        entries.forEach(function (entry) {
+            const li = el('li', 'history-item');
+            const view = el('button', 'history-entry');
+            view.type = 'button';
+            const meta = el('div', 'history-meta');
+            meta.append(
+                el('span', 'history-time', new Date((entry.ts || 0) * 1000).toLocaleString()),
+                el('span', 'history-url', (entry.target && entry.target.url) || entry.url || '')
+            );
+            const right = el('div', 'history-right');
+            if (entry.grade) right.append(el('span', 'grade-mini g-' + entry.grade.toLowerCase(), entry.grade));
+            const c = entry.counts || {};
+            right.append(el('span', 'history-counts', 'H' + (c.high || 0) + ' · M' + (c.medium || 0) + ' · L' + (c.low || 0)));
+            view.append(meta, right);
+            view.addEventListener('click', function () {
+                render(entry);
+                results.hidden = false;
+                results.scrollIntoView({ behavior: 'smooth' });
+            });
+
+            const del = el('button', 'history-delete', '✕');
+            del.type = 'button';
+            del.title = 'Delete this entry';
+            del.addEventListener('click', async function (e) {
+                e.stopPropagation();
+                await fetch('history.php', { method: 'POST', body: new URLSearchParams({ action: 'delete', id: entry.id }) });
+                await loadHistory();
+            });
+
+            li.append(view, del);
+            list.append(li);
+        });
+    }
+
+    async function loadHistory() {
+        try {
+            const r = await fetch('history.php');
+            if (r.status === 401) { window.location.href = 'login.php'; return; }
+            const d = await r.json();
+            renderHistory(d.entries || []);
+        } catch (e) { /* history is optional */ }
+    }
+
+    /* ---------------- wiring ---------------- */
+
+    const clearBtn = document.getElementById('history-clear');
+    if (clearBtn) {
+        clearBtn.addEventListener('click', async function () {
+            if (!window.confirm('Clear all scan history?')) return;
+            await fetch('history.php', { method: 'POST', body: new URLSearchParams({ action: 'clear' }) });
+            await loadHistory();
+        });
     }
 
     form.addEventListener('submit', async function (event) {
@@ -233,6 +357,9 @@
             clearInterval(timer);
             button.disabled = false;
             progress.hidden = true;
+            loadHistory();
         }
     });
+
+    loadHistory();
 })();
