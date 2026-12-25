@@ -39,6 +39,8 @@ $config = [
     'request_delay_ms'    => 120,    // pause between active probes (be polite)
     'max_ai_chars'        => 14000,  // how much of the page the AI is shown
     'block_private_ips'   => false,  // when true (live server), refuse private/loopback targets
+    'login_max_attempts'  => 5,      // failed logins before lockout
+    'login_lockout_minutes' => 15,   // lockout window in minutes
 
     // Portable Mozilla CA bundle; PHP on Windows often has none, so HTTPS
     // fails without it. Used for both the target scan and the DeepSeek call.

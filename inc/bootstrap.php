@@ -83,6 +83,31 @@ function require_admin(bool $json = false): void
     exit;
 }
 
+/** A per-session CSRF token (created on first use). */
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(16));
+    }
+    return (string) $_SESSION['csrf'];
+}
+
+/** Constant-time CSRF check. */
+function csrf_verify(string $token): bool
+{
+    $expected = (string) ($_SESSION['csrf'] ?? '');
+    return $expected !== '' && $token !== '' && hash_equals($expected, $token);
+}
+
+/** Per-request CSP nonce for the inline script. */
+function csp_nonce(): string
+{
+    if (empty($GLOBALS['csp_nonce'])) {
+        $GLOBALS['csp_nonce'] = bin2hex(random_bytes(16));
+    }
+    return (string) $GLOBALS['csp_nonce'];
+}
+
 /** Escape a value for HTML. Use this for every printed value. */
 function e(?string $value): string
 {
@@ -137,6 +162,11 @@ function render_head(string $title): void
 {
     $appName = (string) cfg('app_name', 'HackText');
     $tagline = (string) cfg('app_tagline', '');
+    $nonce = csp_nonce();
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
     ?>
 <!doctype html>
 <html lang="en">
@@ -182,6 +212,7 @@ function render_foot(): void
         <p>
             <?= e((string) cfg('app_name')) ?> runs read-only checks and safe
             detection probes (no exploit payloads, no data is taken or stored).
+            <a href="privacy.php">Privacy policy</a>
         </p>
     </div>
 </footer>

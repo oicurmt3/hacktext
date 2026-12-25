@@ -3,4 +3,4 @@ inc/config.local.php
 *.log
 .tmp/
 __pycache__/
-data/history.json
+data/*.json

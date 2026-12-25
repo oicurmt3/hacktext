@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/inc/bootstrap.php';
+
+render_head('Privacy policy');
+?>
+<section class="privacy">
+    <h1>Privacy policy</h1>
+    <p>
+        HackText is a private security-and-privacy scanner. It sets no visitor
+        cookies (only the owner's login session), runs no analytics, and tracks
+        no one.
+    </p>
+
+    <h2>What happens when you run a scan</h2>
+    <ul>
+        <li>The scanner fetches the URL you provide and inspects its response.</li>
+        <li>If you leave <strong>AI analysis</strong> enabled, a sanitised summary of
+            that response (headers, cookies, forms, scripts, and a capped slice of
+            the HTML) is sent to <strong>DeepSeek</strong>'s API to look for further
+            issues. The page content is treated strictly as untrusted data, and your
+            DeepSeek API key never leaves the server.</li>
+        <li>Your scan results are saved to a local history log so you can reopen
+            them. Clear them any time with the "Clear history" button.</li>
+    </ul>
+
+    <h2>Turning the AI step off</h2>
+    <p>
+        Uncheck the <strong>AI analysis</strong> box on the scanner page to run the
+        mechanical checks only - nothing is sent to DeepSeek.
+    </p>
+
+    <h2>What we do not collect</h2>
+    <p>
+        No personal data, no analytics, no third-party trackers, and no cross-site
+        cookies. Scans never write to the target site.
+    </p>
+</section>
+<?php render_foot(); ?>

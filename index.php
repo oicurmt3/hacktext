@@ -63,7 +63,7 @@ render_head('Scanner');
     <p id="history-empty" class="hint" hidden>No scans yet.</p>
 </section>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 window.HACKTEXT = { aiAvailable: <?= $aiAvailable ? 'true' : 'false' ?> };
 </script>
 <?php render_foot(); ?>
