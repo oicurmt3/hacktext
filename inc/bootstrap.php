@@ -182,8 +182,6 @@ function render_foot(): void
         <p>
             <?= e((string) cfg('app_name')) ?> runs read-only checks and safe
             detection probes (no exploit payloads, no data is taken or stored).
-            Point it only at websites you own or have explicit permission to test —
-            scanning a site you don't own is illegal in most places.
         </p>
     </div>
 </footer>

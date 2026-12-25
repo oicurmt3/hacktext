@@ -24,7 +24,7 @@ $adminPassword = trim((string) (getenv('ADMIN_PASSWORD') ?: ($envValues['ADMIN_P
 
 $config = [
     'app_name'    => 'HackText',
-    'app_tagline' => 'Security & privacy scanner — test only sites you own or may test.',
+    'app_tagline' => 'Security & privacy scanner.',
     'timezone'    => 'Australia/Perth',
 
     // What this scanner calls itself when it fetches a target.

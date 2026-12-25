@@ -12,11 +12,6 @@ render_head('Scanner');
 ?>
 <section class="intro">
     <h1>Security &amp; privacy scanner</h1>
-    <p>
-        Enter a URL and HackText checks it over: HTTPS and TLS, security headers,
-        cookie flags, information leaks, exposed files, third-party trackers, and
-        safe injection detection — then asks a DeepSeek AI for a second opinion.
-    </p>
 </section>
 
 <section class="scanner" aria-labelledby="scan-form-title">
@@ -31,14 +26,14 @@ render_head('Scanner');
         <div class="options">
             <label class="option">
                 <input type="checkbox" name="ai" id="opt-ai" checked>
-                <span>Ask DeepSeek AI for a deeper analysis</span>
+                <span>AI analysis</span>
                 <?php if (!$aiAvailable): ?>
-                    <small class="warn">No DEEPSEEK_API_KEY found in ~/.dsh/.env — the AI step will be skipped.</small>
+                    <small class="warn">No DEEPSEEK_API_KEY found in ~/.dsh/.env - the AI step will be skipped.</small>
                 <?php endif; ?>
             </label>
             <label class="option">
                 <input type="checkbox" name="active" id="opt-active" checked>
-                <span>Run active detection tests (safe — inert marker and single quote only)</span>
+                <span>Run active detection tests (safe - inert marker and single quote only)</span>
             </label>
         </div>
 
@@ -48,10 +43,6 @@ render_head('Scanner');
         </label>
 
         <button type="submit" id="scan-button" class="primary">Scan</button>
-        <p class="hint">
-            HackText sends read-only requests and safe detection probes. It never
-            exploits, writes, or downloads data. Scanning a site you don't own is illegal.
-        </p>
     </form>
 </section>
 

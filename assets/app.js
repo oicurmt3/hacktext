@@ -46,6 +46,13 @@
         });
         meta.append(counts);
         bar.append(meta);
+
+        const copyBtn = el('button', 'secondary', 'Copy report');
+        copyBtn.type = 'button';
+        copyBtn.id = 'copy-button';
+        copyBtn.addEventListener('click', copyReport);
+        bar.append(copyBtn);
+
         return bar;
     }
 
@@ -58,7 +65,7 @@
             ['URL', t.url],
             ['Final URL', t.final_url],
             ['HTTP status', String(t.status)],
-            ['Resolved IP', (t.ips && t.ips.length ? t.ips.join(', ') : '—')],
+            ['Resolved IP', (t.ips && t.ips.length ? t.ips.join(', ') : '-')],
             ['Duration', data.meta.duration + ' s'],
         ];
         rows.forEach(function (row) { dl.append(el('dt', null, row[0]), el('dd', null, row[1])); });
@@ -154,14 +161,6 @@
         if (data.tls_error) { showError('TLS problem: ' + data.message); return; }
         if (!data.ok) { showError(data.error || 'Scan failed.'); return; }
 
-        const toolbar = el('div', 'report-toolbar');
-        const copyBtn = el('button', 'secondary', 'Copy report');
-        copyBtn.type = 'button';
-        copyBtn.id = 'copy-button';
-        copyBtn.addEventListener('click', copyReport);
-        toolbar.append(copyBtn);
-
-        report.append(toolbar);
         report.append(renderScore(data));
         report.append(renderTarget(data));
         report.append(renderGroups(data.groups));
@@ -214,11 +213,11 @@
             if (ai.summary) L.push(ai.summary);
             if (ai.security && ai.security.length) {
                 L.push('Security risks:');
-                ai.security.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' — Fix: ' + r.fix : '')); });
+                ai.security.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' - Fix: ' + r.fix : '')); });
             }
             if (ai.privacy && ai.privacy.length) {
                 L.push('Privacy risks:');
-                ai.privacy.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' — Fix: ' + r.fix : '')); });
+                ai.privacy.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' - Fix: ' + r.fix : '')); });
             }
             if (ai.recommendations && ai.recommendations.length) {
                 L.push('Recommendations:');

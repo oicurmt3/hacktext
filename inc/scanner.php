@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * The scan engine. Every check is read-only and non-destructive. The two
  * "active" checks (reflected-input and SQL-error detection) only use an inert
- * marker and a single quote — no exploit payloads, nothing is written back.
+ * marker and a single quote - no exploit payloads, nothing is written back.
  */
 
 require_once __DIR__ . '/http.php';
@@ -88,7 +88,7 @@ function check_https(array $ctx): array
         } else {
             $findings[] = finding(
                 'high',
-                'No HTTPS — traffic is unencrypted',
+                'No HTTPS - traffic is unencrypted',
                 'The site is only reachable over plain HTTP. Passwords, cookies and private content travel in clear text.',
                 'Enable TLS (HTTPS) on the server and redirect http:// to https://.'
             );
@@ -199,7 +199,7 @@ function check_tls_version(array $ctx): array
     $errstr = '';
     $conn = @stream_socket_client("ssl://{$host}:{$port}", $errno, $errstr, 10, STREAM_CLIENT_CONNECT, $context);
     if ($conn === false) {
-        return $findings; // could not negotiate TLS for a version probe — not critical
+        return $findings; // could not negotiate TLS for a version probe - not critical
     }
     $meta = stream_get_meta_data($conn);
     fclose($conn);
@@ -606,7 +606,7 @@ function check_files(array $ctx): array
         $res = http_fetch($origin . $path, ['max_bytes' => $cap]);
         if ($res['status'] === 200) {
             if ($homeFingerprint !== '' && substr((string) $res['body'], 0, 80) === $homeFingerprint) {
-                continue; // homepage served for a missing path — not a real file
+                continue; // homepage served for a missing path - not a real file
             }
             if ($severity === 'info') {
                 $findings[] = finding('info', 'Public file: ' . $path, 'This file is publicly reachable. For robots.txt/sitemap this is normal; for others it may expose information.', 'Review whether this file should be public.');
@@ -619,7 +619,7 @@ function check_files(array $ctx): array
                 );
             }
         } elseif ($res['status'] === 403) {
-            // Protected — good. Only note the most sensitive ones.
+            // Protected - good. Only note the most sensitive ones.
             if (in_array($path, ['/.env', '/.git/config', '/.htaccess', '/web.config'], true)) {
                 $findings[] = okf($path . ' is blocked', 'Returns 403, so the server is protecting it.');
             }
@@ -861,7 +861,7 @@ function check_cors(array $ctx): array
         if ($creds === 'true') {
             $findings[] = finding('high', 'CORS allows any origin, with credentials', 'Access-Control-Allow-Origin: * combined with Access-Control-Allow-Credentials: true lets any site read authenticated responses.', 'Never combine a wildcard origin with credentials; allow only explicit origins.');
         } else {
-            $findings[] = finding('low', 'CORS allows any origin', 'Access-Control-Allow-Origin: * lets any website read this response — only safe for public, non-sensitive data.', 'Restrict to explicit origins if the data is not public.');
+            $findings[] = finding('low', 'CORS allows any origin', 'Access-Control-Allow-Origin: * lets any website read this response - only safe for public, non-sensitive data.', 'Restrict to explicit origins if the data is not public.');
         }
         return $findings;
     }
@@ -943,7 +943,7 @@ function check_forms_https(array $ctx): array
     foreach ($doc->getElementsByTagName('form') as $form) {
         $action = (string) $form->getAttribute('action');
         if ($action === '' || str_starts_with($action, '//')) {
-            continue; // relative or protocol-relative — inherits the page's https
+            continue; // relative or protocol-relative - inherits the page's https
         }
         if (strtolower((string) parse_url($action, PHP_URL_SCHEME)) === 'http') {
             $insecure[] = $action;
@@ -1045,7 +1045,7 @@ function check_canvas_fingerprinting(array $ctx): array
         }
     }
     if ($canvas) {
-        $findings[] = finding('medium', 'Possible canvas fingerprinting', 'Inline JavaScript draws to a canvas and reads pixels back (getContext/toDataURL/getImageData) — a common fingerprinting technique.', 'Identify which script does this and decide whether it is necessary.');
+        $findings[] = finding('medium', 'Possible canvas fingerprinting', 'Inline JavaScript draws to a canvas and reads pixels back (getContext/toDataURL/getImageData) - a common fingerprinting technique.', 'Identify which script does this and decide whether it is necessary.');
     }
     if ($font) {
         $findings[] = finding('low', 'Possible font fingerprinting', 'Inline JavaScript enumerates installed fonts (document.fonts/check/load).', 'Avoid font enumeration.');
@@ -1250,7 +1250,7 @@ function run_scan(string $rawUrl, array $opts = []): array
                 'message' => 'The site has an invalid or untrusted TLS certificate: ' . $primary['error'],
             ];
         }
-        return scan_error('Could not reach ' . $url . ' — ' . friendly_curl_error($primary['errno'], $primary['error']));
+        return scan_error('Could not reach ' . $url . ' - ' . friendly_curl_error($primary['errno'], $primary['error']));
     }
 
     $finalUrl = $primary['final_url'] ?: $url;
@@ -1327,7 +1327,7 @@ function run_scan(string $rawUrl, array $opts = []): array
         'ai' => $ai,
         'meta' => [
             'duration' => round(microtime(true) - $started, 2),
-            'note' => $hc['private'] ? 'Target resolved to a private/local address — it was scanned over your network.' : '',
+            'note' => $hc['private'] ? 'Target resolved to a private/local address - it was scanned over your network.' : '',
         ],
     ];
 }
