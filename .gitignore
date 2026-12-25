@@ -1,0 +1,5 @@
+inc/config.local.php
+*.sqlite
+*.log
+.tmp/
+__pycache__/
