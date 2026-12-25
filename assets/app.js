@@ -35,7 +35,7 @@
 
     function renderScore(data) {
         const bar = el('div', 'scorebar');
-        bar.append(el('div', 'grade g-' + data.grade.toLowerCase(), data.grade));
+        bar.append(el('div', 'grade g-' + data.grade.toLowerCase(), data.score + '%'));
         const meta = el('div', 'score-meta');
         meta.append(el('div', 'score-number', 'Score ' + data.score + ' / 100'));
         const counts = el('div', 'counts');
