@@ -53,7 +53,7 @@ render_head('Scanner');
 
         <details class="field manual-assist" id="manual-assist">
             <summary>Manual assist — browser capture</summary>
-            <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then click the HackText capture bookmarklet on that page. It copies a capture of what the real visitor sees: status, headers, HTML and readable cookies. Paste it here and press <strong>Scan</strong> to run the header, content and privacy checks on it. A plain <code>Cookie</code> header works too — paste that instead and Scan runs a full live scan with those cookies.</p>
+            <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then click the HackText capture bookmarklet on that page. It copies a capture of what the real visitor sees: status, headers, HTML and readable cookies. Paste it here and press <strong>Scan</strong>: the captured page runs the header, content and privacy checks, plus live TLS/certificate, DNS, open-port and AI checks. A plain <code>Cookie</code> header works too — paste that instead and Scan runs a full live scan with those cookies.</p>
 
             <p class="bookmarklet-row">
                 <a id="bookmarklet-link" class="bookmarklet" href="<?= e($bookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText capture</a>

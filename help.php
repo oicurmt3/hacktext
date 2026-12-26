@@ -21,7 +21,8 @@ render_head('How it scans');
         from what real visitors see.
         <em>Manual assist</em> offers a bookmarklet that captures a page from your own browser
         (status, headers, HTML and readable cookies). Paste that capture to run the header,
-        content and privacy checks on the browser-visible response. You can also paste a plain
+        content and privacy checks on the browser-visible response, plus live TLS/certificate,
+        DNS, open-port and AI checks. You can also paste a plain
         <code>Cookie</code> header (DevTools → Network → the page request), e.g. after solving a
         challenge by hand: that runs a full live scan with those cookies. Cookies are sent only
         to the scanned host. Note that Cloudflare's <code>cf_clearance</code> is tied to your IP

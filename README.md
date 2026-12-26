@@ -66,7 +66,9 @@ The "Manual assist — browser capture" card has one draggable bookmarklet. On t
 target page it fetches the page in your own browser (your cookies and TLS) and
 copies a capture: status, headers, HTML and readable cookies. Paste it into the
 capture box and press **Scan** to run the header, content and privacy
-checks on that response.
+checks on that response. Snapshot mode also runs live TLS/certificate, DNS,
+open-port and (if enabled) AI checks; cookies, exposed files, security.txt, CORS
+and active probes are not run.
 
 The same box accepts a plain `Cookie` header (e.g. DevTools → Network, which
 includes HttpOnly cookies) and runs a full live scan with those cookies. The

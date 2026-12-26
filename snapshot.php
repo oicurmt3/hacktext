@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/scanner.php';
+require __DIR__ . '/inc/deepseek.php';
 require __DIR__ . '/inc/history.php';
 
 require_admin(true);
@@ -21,8 +22,10 @@ if (!is_array($snap)) {
     json_out(['ok' => false, 'error' => 'That snapshot is not valid JSON.']);
 }
 
+set_time_limit(240);
+
 try {
-    $result = run_snapshot_scan($snap);
+    $result = run_snapshot_scan($snap, ['ai' => !empty($_POST['ai'])]);
 } catch (Throwable $e) {
     ht_error_log('snapshot', get_class($e) . ': ' . $e->getMessage(), [
         'url' => (string) ($snap['url'] ?? ''),

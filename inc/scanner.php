@@ -2095,10 +2095,10 @@ function run_scan(string $rawUrl, array $opts = []): array
 
 /**
  * Analyse a browser snapshot (status, headers and HTML captured by the
- * manual-assist bookmarklet). Only checks that need no extra network requests
- * are run: header, content and privacy checks.
+ * manual-assist bookmarklet). Header/content/privacy checks use the captured
+ * response; TLS/certificate, DNS, ports and (optionally) DeepSeek run live.
  */
-function run_snapshot_scan(array $snap): array
+function run_snapshot_scan(array $snap, array $opts = []): array
 {
     $started = microtime(true);
 
@@ -2149,8 +2149,16 @@ function run_snapshot_scan(array $snap): array
         'external_hosts' => [],
     ];
 
+    // The browser captured the page response, but the network is still reachable
+    // for the non-HTTP checks: TLS/certificate, DNS and open ports.
+    $certProbe = http_fetch($finalUrl, ['follow' => false]);
+    if (!empty($certProbe['cert'])) {
+        $ctx['cert'] = $certProbe['cert'];
+    }
+
     $groups = [];
-    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_hsts($ctx), check_headers($ctx), check_cache_control($ctx))];
+    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx))];
+    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cache_control($ctx))];
     $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_sensitive_url_data($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
@@ -2167,6 +2175,8 @@ function run_snapshot_scan(array $snap): array
         check_file_upload($ctx),
     )];
     $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx))];
+    $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
+    $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];
 
     $blocked = bot_block_signature($ctx);
     if ($blocked !== null) {
@@ -2185,6 +2195,12 @@ function run_snapshot_scan(array $snap): array
     $score = 100 - ($counts['high'] * 15 + $counts['medium'] * 8 + $counts['low'] * 3 + $counts['info'] * 1);
     $score = max(0, min(100, $score));
 
+    $ai = ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''];
+    if (!empty($opts['ai'])) {
+        $ctx['external_hosts'] = html_extract($ctx)['external_hosts'] ?? [];
+        $ai = analyze_with_deepseek($ctx, $groups, $counts);
+    }
+
     return [
         'ok' => true,
         'snapshot' => true,
@@ -2201,11 +2217,11 @@ function run_snapshot_scan(array $snap): array
         'grade' => score_grade($score),
         'counts' => $counts,
         'groups' => array_values($groups),
-        'ai' => ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''],
+        'ai' => $ai,
         'blocked' => $blocked,
         'meta' => [
             'duration' => round(microtime(true) - $started, 2),
-            'note' => 'Browser snapshot (captured in your browser). Ran: security headers (incl. HSTS), information disclosure, content and privacy checks. Not run: TLS/certificate, cookies, DNS, files, ports, active probes and AI.',
+            'note' => 'Browser snapshot (captured in your browser) + live TLS/certificate, DNS, open-port and AI checks. Not run: cookies (browser JS cannot read Set-Cookie), exposed files, security.txt, CORS, response stability, XML-RPC and active probes.',
         ],
     ];
 }

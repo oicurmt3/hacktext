@@ -441,7 +441,10 @@
         try {
             let resp;
             if (mode === 'capture') {
-                resp = await fetch('snapshot.php', { method: 'POST', body: new URLSearchParams({ snapshot: capture }) });
+                resp = await fetch('snapshot.php', { method: 'POST', body: new URLSearchParams({
+                    snapshot: capture,
+                    ai: document.getElementById('opt-ai').checked ? '1' : '0',
+                }) });
             } else {
                 const body = new FormData(form);
                 if (mode === 'cookies') body.set('cookies', capture);
