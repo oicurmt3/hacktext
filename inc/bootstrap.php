@@ -213,6 +213,7 @@ function render_foot(): void
             <?= e((string) cfg('app_name')) ?> runs read-only checks and safe
             detection probes (no exploit payloads, no data is taken or stored).
             <a href="help.php">How it scans</a> ·
+            <a href="audit.php">Security checklist</a> ·
             <a href="privacy.php">Privacy policy</a>
         </p>
     </div>
