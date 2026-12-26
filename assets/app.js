@@ -423,16 +423,15 @@
         });
     }
 
-    const bookmarkletLink = document.getElementById('bookmarklet-link');
-    if (bookmarkletLink) {
-        bookmarkletLink.addEventListener('dragstart', function (event) {
+    document.querySelectorAll('a.bookmarklet').forEach(function (link) {
+        link.addEventListener('dragstart', function (event) {
             if (!event.dataTransfer) return;
-            const href = bookmarkletLink.getAttribute('href') || '';
+            const href = link.getAttribute('href') || '';
             event.dataTransfer.setData('text/uri-list', href);
             event.dataTransfer.setData('text/plain', href);
             event.dataTransfer.effectAllowed = 'copyLink';
         });
-    }
+    });
 
     loadHistory();
 })();

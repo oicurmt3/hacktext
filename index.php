@@ -13,6 +13,10 @@ $bookmarklet = <<<'JS'
 javascript:(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const s=JSON.stringify({url:location.href,final_url:r.url,status:r.status,headers:h,body:await r.text()});try{await navigator.clipboard.writeText(s);alert('HackText snapshot copied ('+s.length+' chars). Paste it into HackText -> Manual assist -> Analyse snapshot.')}catch(x){prompt('Copy this snapshot JSON:',s)}}catch(e){alert('HackText snapshot failed: '+e)}})()
 JS;
 
+$cookieBookmarklet = <<<'JS'
+javascript:(()=>{const c=document.cookie;if(!c){alert('No JavaScript-readable cookies on this page. HttpOnly cookies (like Cloudflare cf_clearance) cannot be read by a bookmarklet - use DevTools > Network > the request > Cookie header instead.');return}const n=c.split('; ').length;try{navigator.clipboard.writeText(c);alert('Copied '+n+' cookie(s). Paste into HackText -> Browser cookies. HttpOnly cookies are not included.')}catch(e){prompt('Copy these cookies into HackText:',c)}})()
+JS;
+
 render_head('Scanner');
 ?>
 <section class="intro">
@@ -55,6 +59,11 @@ render_head('Scanner');
                 <code>Cookie</code> request header. Sent only to the scanned host.
                 Cloudflare's <code>cf_clearance</code> is tied to your IP and browser, so it may not
                 validate from the scanner's server.</small>
+            <p class="bookmarklet-row">
+                <a id="cookie-bookmarklet-link" class="bookmarklet" href="<?= e($cookieBookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText cookies</a>
+                <span class="hint">Drag to your bookmarks bar, then click it on the site. Reads only
+                    non-HttpOnly cookies via <code>document.cookie</code> — HttpOnly ones are not included.</span>
+            </p>
         </details>
 
         <label class="option confirm">
