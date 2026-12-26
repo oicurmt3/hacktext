@@ -223,8 +223,8 @@ function check_tls_version(array $ctx): array
         $findings[] = finding('low', 'TLS ' . $protocol . ' in use (1.3 preferred)', 'Negotiated ' . $protocol . ' with cipher ' . ($cipher !== '' ? $cipher : 'unknown') . '. TLS 1.3 is newer and faster.', 'Enable TLS 1.3 on the server where possible.');
     }
 
-    if ($cipher !== '' && preg_match('~(RC4|DES|3DES|NULL|EXPORT|CBC)~i', $cipher)) {
-        $findings[] = finding('medium', 'Weak TLS cipher negotiated', 'The connection used cipher "' . $cipher . '", which is considered weak.', 'Prefer AEAD suites such as AES-GCM or ChaCha20-Poly1305 and disable CBC/RC4/DES ciphers.');
+    if ($cipher !== '' && preg_match('~(RC4|DES|3DES|NULL|EXPORT|ANON|MD5)~i', $cipher)) {
+        $findings[] = finding('medium', 'Weak TLS cipher negotiated', 'The connection used cipher "' . $cipher . '", which is weak or broken.', 'Enable only modern AEAD suites (AES-GCM, ChaCha20-Poly1305) and disable legacy ciphers.');
     }
 
     return $findings;
@@ -1185,11 +1185,19 @@ function check_old_tls(array $ctx): array
     if (($ctx['scheme'] ?? '') !== 'https' || !function_exists('curl_init')) {
         return $findings;
     }
+    // To actually test old TLS we must cap the MAXIMUM version too; otherwise
+    // CURLOPT_SSLVERSION only sets a minimum and the client negotiates upward.
+    if (!defined('CURL_SSLVERSION_MAX_TLSv1_0') || !defined('CURL_SSLVERSION_MAX_TLSv1_1')) {
+        return [finding('info', 'TLS 1.0/1.1 check unavailable', 'This PHP build cannot cap the negotiated TLS version, so old-protocol support could not be probed.', 'Check the server TLS configuration directly.')];
+    }
     $host = (string) ($ctx['host'] ?? '');
     $port = (int) (parse_url($ctx['final_url'], PHP_URL_PORT) ?: 443);
     $url = 'https://' . $host . ($port !== 443 ? ':' . $port : '') . '/';
 
-    foreach (['1.0' => CURL_SSLVERSION_TLSv1_0, '1.1' => CURL_SSLVERSION_TLSv1_1] as $label => $sslver) {
+    foreach ([
+        '1.0' => CURL_SSLVERSION_TLSv1_0 | CURL_SSLVERSION_MAX_TLSv1_0,
+        '1.1' => CURL_SSLVERSION_TLSv1_1 | CURL_SSLVERSION_MAX_TLSv1_1,
+    ] as $label => $sslver) {
         $ch = curl_init($url);
         if ($ch === false) {
             continue;
@@ -1203,15 +1211,15 @@ function check_old_tls(array $ctx): array
             CURLOPT_TIMEOUT => 12,
             CURLOPT_NOBODY => true,
         ]);
-        $ok = curl_exec($ch);
+        curl_exec($ch);
         $errno = (int) curl_errno($ch);
         curl_close($ch);
-        if ($ok !== false && $errno === 0) {
-            $findings[] = finding('high', 'TLS ' . $label . ' is still enabled', 'The server accepted a TLS ' . $label . ' connection, which is obsolete and unsafe.', 'Disable TLS 1.0 and 1.1 on the server.');
+        if ($errno === 0) {
+            $findings[] = finding('high', 'TLS ' . $label . ' is still enabled', 'The server completed a TLS ' . $label . ' handshake, which is obsolete and unsafe.', 'Disable TLS 1.0 and 1.1 on the server.');
         }
     }
     if ($findings === []) {
-        $findings[] = okf('TLS 1.0/1.1 disabled', 'The server did not accept a TLS 1.0 or 1.1 connection (or this client refused to negotiate them).');
+        $findings[] = okf('TLS 1.0/1.1 disabled', 'The server refused TLS 1.0 and 1.1 handshakes.');
     }
     return $findings;
 }
