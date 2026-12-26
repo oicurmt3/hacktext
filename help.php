@@ -23,6 +23,7 @@ render_head('How it scans');
         <div class="check"><h3>Strict-Transport-Security (HSTS)</h3><p>Reads the <code>Strict-Transport-Security</code> header and checks <code>max-age</code>, <code>includeSubDomains</code> and <code>preload</code>.</p></div>
         <div class="check"><h3>TLS version and cipher</h3><p>Opens a real TLS connection and reads the negotiated protocol (e.g. TLS 1.3) and cipher suite.</p></div>
         <div class="check"><h3>TLS 1.0 / 1.1 still accepted</h3><p>Forces a TLS 1.0 and a TLS 1.1 handshake and flags the server if it accepts either obsolete version.</p></div>
+        <div class="check"><h3>Response stability</h3><p>Fetches the page twice and flags when the two responses differ, which can mean bot management or A/B testing is making individual findings unreliable.</p></div>
     </section>
 
     <section>

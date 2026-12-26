@@ -1611,6 +1611,51 @@ function check_javascript_urls(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * Response stability (bot management / A-B testing detection)
+ * ------------------------------------------------------------------ */
+
+function check_response_stability(array $ctx): array
+{
+    $findings = [];
+    $second = http_fetch((string) $ctx['url'], ['follow' => true]);
+    if ($second['errno'] !== 0 && $second['status'] === 0) {
+        return $findings; // second fetch failed — cannot compare
+    }
+
+    $diffs = [];
+    if ((int) $second['status'] !== (int) $ctx['status']) {
+        $diffs[] = 'status (' . (int) $ctx['status'] . ' vs ' . (int) $second['status'] . ')';
+    }
+    foreach ([
+        'strict-transport-security', 'content-security-policy', 'x-frame-options',
+        'x-content-type-options', 'server', 'permissions-policy', 'referrer-policy',
+        'access-control-allow-origin',
+    ] as $header) {
+        if (header_first($ctx['headers'], $header) !== header_first($second['headers'], $header)) {
+            $diffs[] = $header . ' header';
+        }
+    }
+    if ((int) $ctx['status'] === 200 && (int) $second['status'] === 200) {
+        $a = (string) $ctx['body'];
+        $b = (string) $second['body'];
+        $denominator = max(1, max(strlen($a), strlen($b)));
+        if (abs(strlen($a) - strlen($b)) / $denominator > 0.15) {
+            $diffs[] = 'page content';
+        }
+    }
+
+    if ($diffs !== []) {
+        $findings[] = finding(
+            'info',
+            'Responses differ between requests',
+            'Two identical requests returned different ' . implode(', ', array_unique(array_slice($diffs, 0, 5))) . '. This usually means bot management (Cloudflare/Akamai) or A/B testing, so individual findings may be unreliable.',
+            'Re-scan to confirm findings.'
+        );
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
 
@@ -1665,7 +1710,7 @@ function run_scan(string $rawUrl, array $opts = []): array
     ];
 
     $groups = [];
-    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx))];
+    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx), check_response_stability($ctx))];
     $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx))];
     $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(check_cookies($ctx), check_session_without_login($ctx))];
     $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx))];
