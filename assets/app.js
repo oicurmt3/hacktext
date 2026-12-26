@@ -109,7 +109,29 @@
         return wrap;
     }
 
-    function renderAi(ai) {
+    function buildRecommendations(ai, groups) {
+        const seen = new Set();
+        const out = [];
+        function add(text) {
+            const t = String(text || '').trim();
+            if (!t) return;
+            const key = t.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            out.push(t);
+        }
+        if (ai) {
+            (ai.recommendations || []).forEach(add);
+        }
+        (groups || []).forEach(function (g) {
+            g.findings.forEach(function (f) {
+                if (f.severity !== 'ok' && f.fix) add(f.fix);
+            });
+        });
+        return out;
+    }
+
+    function renderAi(ai, groups) {
         const section = el('section', 'ai');
         section.append(el('h2', null, 'DeepSeek AI analysis'));
 
@@ -147,9 +169,10 @@
         renderRisks('Security risks', ai.security);
         renderRisks('Privacy risks', ai.privacy);
 
-        if (ai.recommendations && ai.recommendations.length) {
+        const recos = buildRecommendations(ai, groups);
+        if (recos.length) {
             const ul = el('ul', 'reco');
-            ai.recommendations.forEach(function (r) { ul.append(el('li', null, r)); });
+            recos.forEach(function (r) { ul.append(el('li', null, r)); });
             section.append(el('h3', null, 'Recommendations'), ul);
         }
         return section;
@@ -164,7 +187,7 @@
         report.append(renderScore(data));
         report.append(renderTarget(data));
         report.append(renderGroups(data.groups));
-        if (data.ai && data.ai.enabled) report.append(renderAi(data.ai));
+        if (data.ai && data.ai.enabled) report.append(renderAi(data.ai, data.groups));
     }
 
     function progressCycle() {
@@ -219,9 +242,10 @@
                 L.push('Privacy risks:');
                 ai.privacy.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' - Fix: ' + r.fix : '')); });
             }
-            if (ai.recommendations && ai.recommendations.length) {
+            const recos = buildRecommendations(ai, data.groups);
+            if (recos.length) {
                 L.push('Recommendations:');
-                ai.recommendations.forEach(function (r) { L.push('- ' + r); });
+                recos.forEach(function (r) { L.push('- ' + r); });
             }
         }
         return L.join('\n');
