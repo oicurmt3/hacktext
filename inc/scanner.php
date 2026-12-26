@@ -1239,6 +1239,160 @@ function check_old_tls(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * Admin entry points
+ * ------------------------------------------------------------------ */
+
+function check_admin_entry(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+    $adminLinks = [];
+    $queryAdmin = false;
+    foreach ($doc->getElementsByTagName('a') as $a) {
+        $href = (string) $a->getAttribute('href');
+        $hrefLower = strtolower($href);
+        $text = strtolower(trim((string) $a->textContent));
+        if (preg_match('~[?&](?:admin|is_admin|admin_mode)\s*=\s*(?:1|true|yes)~i', $href)
+            || preg_match('~^\?[^#]*admin~i', $href)) {
+            $queryAdmin = true;
+            $adminLinks[] = $href;
+        } elseif (str_contains($text, 'admin') || str_contains($hrefLower, 'admin')
+            || str_contains($hrefLower, '/login') || str_contains($hrefLower, 'login.')) {
+            $adminLinks[] = $href;
+        }
+    }
+    $adminLinks = array_values(array_unique($adminLinks));
+
+    if ($queryAdmin) {
+        $findings[] = finding(
+            'medium',
+            'Admin entry point via query parameter',
+            'The page links to an admin area using a URL parameter (e.g. ?admin=1), which is security by obscurity rather than real authentication.',
+            'Protect the admin area with a real authenticated session on every request and remove the public link.'
+        );
+    } elseif ($adminLinks !== []) {
+        $findings[] = finding(
+            'low',
+            'Admin or login entry point visible',
+            'The page exposes a link to an admin or login area: ' . implode(', ', array_slice($adminLinks, 0, 3)) . '.',
+            'Confirm the area is protected by real authentication (and rate limiting).'
+        );
+    } else {
+        $findings[] = okf('No admin entry point visible', 'No obvious admin or login links found on the page.');
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
+ * Inline scripts / handlers (CSP adoption blocker)
+ * ------------------------------------------------------------------ */
+
+function check_inline_csp(array $ctx): array
+{
+    $findings = [];
+    $body = (string) $ctx['body'];
+    if ($body === '') {
+        return $findings;
+    }
+    $inlineScripts = (int) preg_match_all('~<script\b(?![^>]*\bsrc\s*=)[^>]*>~i', $body);
+    $handlers = (int) preg_match_all('~\son[a-z]+\s*=~i', $body);
+
+    if ($inlineScripts > 0 || $handlers > 0) {
+        $findings[] = finding(
+            'low',
+            'Inline scripts/handlers block a strict CSP',
+            $inlineScripts . ' inline <script> block(s) and ' . $handlers . ' inline event handler(s) were found, so a strict CSP would need nonces/hashes or refactoring.',
+            "Move scripts to external files and use addEventListener instead of onclick, then adopt a CSP without 'unsafe-inline'."
+        );
+    } else {
+        $findings[] = okf('No inline scripts or event handlers', "Scripts are external, so a strict CSP can be applied without 'unsafe-inline'.");
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
+ * Session cookie without a login (tracking by default)
+ * ------------------------------------------------------------------ */
+
+function check_session_without_login(array $ctx): array
+{
+    $findings = [];
+    $hasSession = false;
+    foreach (parse_cookies($ctx['headers']) as $cookie) {
+        if (looks_like_session((string) $cookie['name'])) {
+            $hasSession = true;
+            break;
+        }
+    }
+    if (!$hasSession) {
+        return $findings;
+    }
+    $doc = html_doc((string) $ctx['body']);
+    $hasLogin = false;
+    if ($doc !== null) {
+        foreach ($doc->getElementsByTagName('input') as $input) {
+            if (strtolower((string) $input->getAttribute('type')) === 'password') {
+                $hasLogin = true;
+                break;
+            }
+        }
+    }
+    if (!$hasLogin) {
+        $findings[] = finding(
+            'low',
+            'Session cookie set with no login form',
+            'A session cookie is issued even though the page shows no login, so every visitor receives a session identifier (which can enable tracking).',
+            'Only start a session when a login or form submission actually needs it.'
+        );
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
+ * Third-party resource hosts (privacy)
+ * ------------------------------------------------------------------ */
+
+function third_party_resource_hosts(): array
+{
+    return [
+        'fonts.googleapis.com', 'fonts.gstatic.com',
+        'ajax.googleapis.com', 'cdnjs.cloudflare.com',
+        'cdn.jsdelivr.net', 'unpkg.com',
+        'code.jquery.com', 'use.fontawesome.com',
+        'stackpath.bootstrapcdn.com', 'maxcdn.bootstrapcdn.com',
+    ];
+}
+
+function check_third_party_resources(array $ctx): array
+{
+    $findings = [];
+    $body = strtolower((string) $ctx['body']);
+    if ($body === '') {
+        return $findings;
+    }
+    $found = [];
+    foreach (third_party_resource_hosts() as $host) {
+        if (str_contains($body, $host)) {
+            $found[] = $host;
+        }
+    }
+    if ($found !== []) {
+        $findings[] = finding(
+            'info',
+            'Loads resources from third-party host(s)',
+            'The page loads resources from ' . implode(', ', array_slice($found, 0, 3)) . ', which reveals the visitor IP and User-Agent to that host.',
+            'Self-host these resources where possible.'
+        );
+    } else {
+        $findings[] = okf('No third-party resource hosts', 'The page does not load resources from common third-party CDNs or font hosts.');
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
 
@@ -1295,7 +1449,7 @@ function run_scan(string $rawUrl, array $opts = []): array
     $groups = [];
     $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx))];
     $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx))];
-    $groups['cookies'] = ['title' => 'Cookies', 'findings' => check_cookies($ctx)];
+    $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(check_cookies($ctx), check_session_without_login($ctx))];
     $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => check_disclosure($ctx)];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
@@ -1304,8 +1458,10 @@ function run_scan(string $rawUrl, array $opts = []): array
         check_securitytxt($ctx),
         check_privacy_policy($ctx),
         check_canvas_fingerprinting($ctx),
+        check_admin_entry($ctx),
+        check_inline_csp($ctx),
     )];
-    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => check_privacy($ctx)];
+    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx))];
     $groups['files'] = ['title' => 'Exposed files & directories', 'findings' => check_files($ctx)];
     $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
     $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];
