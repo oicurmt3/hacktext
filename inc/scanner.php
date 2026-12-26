@@ -299,6 +299,7 @@ function check_headers(array $ctx): array
 
     // Content-Security-Policy (HTTP header, with a <meta> tag as a weaker fallback).
     $csp = header_first($h, 'content-security-policy');
+    $cspReportOnly = header_first($h, 'content-security-policy-report-only');
     $cspMeta = false;
     if ($csp === '') {
         $body = (string) ($ctx['body'] ?? '');
@@ -306,7 +307,14 @@ function check_headers(array $ctx): array
             $cspMeta = true;
         }
     }
-    if ($csp === '' && !$cspMeta) {
+    if ($csp === '' && !$cspMeta && $cspReportOnly !== '') {
+        $findings[] = finding(
+            'low',
+            'CSP is report-only (not enforced)',
+            'A Content-Security-Policy-Report-Only header is present, but it only reports violations and does not block anything.',
+            'Move the policy to an enforcing Content-Security-Policy header once you have confirmed it is safe.'
+        );
+    } elseif ($csp === '' && !$cspMeta) {
         $findings[] = finding(
             'medium',
             'No Content-Security-Policy (CSP)',

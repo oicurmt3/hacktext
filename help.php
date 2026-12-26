@@ -44,7 +44,7 @@ render_head('How it scans');
 
     <section>
         <h2>Security headers</h2>
-        <div class="check"><h3>Content-Security-Policy (CSP)</h3><p>Reads the <code>Content-Security-Policy</code> header (and checks for a <code>&lt;meta&gt;</code> fallback), then flags a missing policy or a weak one that allows <code>'unsafe-inline'</code>, <code>'unsafe-eval'</code> or a wildcard source.</p></div>
+        <div class="check"><h3>Content-Security-Policy (CSP)</h3><p>Reads the <code>Content-Security-Policy</code> header (and checks for a <code>&lt;meta&gt;</code> fallback), then flags a missing policy or a weak one that allows <code>'unsafe-inline'</code>, <code>'unsafe-eval'</code> or a wildcard source. A <code>Content-Security-Policy-Report-Only</code> header is flagged separately: it reports violations but does not enforce.</p></div>
         <div class="check"><h3>X-Content-Type-Options</h3><p>Checks that the header is <code>nosniff</code>.</p></div>
         <div class="check"><h3>Clickjacking protection</h3><p>Checks for <code>X-Frame-Options</code> or a CSP <code>frame-ancestors</code> directive.</p></div>
         <div class="check"><h3>Permissions-Policy</h3><p>Checks whether the browser feature-permission header is present.</p></div>
