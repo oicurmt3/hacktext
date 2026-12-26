@@ -162,6 +162,18 @@ button.primary:disabled { opacity: 0.6; cursor: wait; }
 
 .error-card { border-color: var(--high); background: var(--high-bg); color: var(--high); }
 
+.blocked-card {
+    background: var(--medium-bg);
+    border: 1px solid var(--medium);
+    border-left: 5px solid var(--medium);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    margin: 20px 0 6px;
+}
+.blocked-card h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.blocked-card p { margin: 0; }
+.blocked-card a { color: inherit; font-weight: 600; }
+
 .scorebar {
     display: flex; align-items: center; flex-wrap: wrap; gap: 18px;
     background: var(--surface); border: 1px solid var(--border);

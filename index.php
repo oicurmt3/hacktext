@@ -63,7 +63,7 @@ render_head('Scanner');
     <div id="report"></div>
 </section>
 
-<section class="manual-assist" aria-labelledby="snapshot-title">
+<section id="manual-assist" class="manual-assist" aria-labelledby="snapshot-title">
     <h2 id="snapshot-title">Manual assist — browser capture</h2>
     <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then click the HackText capture bookmarklet on that page. It copies a capture of what the real visitor sees: status, headers, HTML and readable cookies. Paste it below and press <strong>Analyse capture</strong> to run the header, content and privacy checks on it. A plain <code>Cookie</code> header works too — paste that instead and it runs a full live scan with those cookies.</p>
 

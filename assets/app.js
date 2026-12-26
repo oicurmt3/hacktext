@@ -184,10 +184,25 @@
         if (data.tls_error) { showError('TLS problem: ' + data.message); return; }
         if (!data.ok) { showError(data.error || 'Scan failed.'); return; }
 
+        if (data.blocked) report.append(renderBlocked(data.blocked));
         report.append(renderScore(data));
         report.append(renderTarget(data));
         report.append(renderGroups(data.groups));
         if (data.ai && data.ai.enabled) report.append(renderAi(data.ai, data.groups));
+    }
+
+    function renderBlocked(blocked) {
+        const card = el('div', 'blocked-card');
+        card.append(el('h2', null, 'Scan blocked by ' + (blocked.provider || 'bot protection')));
+        const p = el('p', null,
+            'The scanner received a ' + (blocked.kind || 'block page') + ' (HTTP ' + blocked.status +
+            '), not the real site — the findings and score below describe that page, not the application. ' +
+            'Re-scan from an allowed network, or use Manual assist → browser capture (it fetches the page in your own browser). ');
+        const a = el('a', null, 'Open Manual assist');
+        a.href = '#manual-assist';
+        p.append(a);
+        card.append(p);
+        return card;
     }
 
     function progressCycle() {

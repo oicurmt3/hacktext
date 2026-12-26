@@ -1656,6 +1656,89 @@ function check_response_stability(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * Bot-protection block / challenge page detection
+ * ------------------------------------------------------------------ */
+
+/**
+ * Recognise a bot-protection challenge or block page.
+ * Returns ['provider' => string, 'kind' => string, 'status' => int] or null.
+ */
+function bot_block_signature(array $ctx): ?array
+{
+    $status = (int) ($ctx['status'] ?? 0);
+    $body = strtolower((string) ($ctx['body'] ?? ''));
+
+    $provider = '';
+    $kind = '';
+
+    if (str_contains($body, 'just a moment...')
+        || str_contains($body, 'enable javascript and cookies to continue')
+        || str_contains($body, 'cf_chl_opt')
+        || str_contains($body, 'cf_chl_')
+        || str_contains($body, '/cdn-cgi/challenge-platform')
+        || str_contains($body, 'cf-browser-verification')
+        || str_contains($body, '__cf_chl')
+    ) {
+        $provider = 'Cloudflare';
+        $kind = 'challenge page';
+    } elseif (str_contains($body, 'attention required! | cloudflare')
+        || str_contains($body, 'error 1020')
+        || str_contains($body, 'cf-error-details')
+        || str_contains($body, 'you have been blocked')
+    ) {
+        $provider = 'Cloudflare';
+        $kind = 'block page';
+    } elseif (str_contains($body, 'incapsula incident id') || str_contains($body, '_incapsula_resource')) {
+        $provider = 'Imperva/Incapsula';
+        $kind = 'block page';
+    } elseif (str_contains($body, 'datadome') || str_contains($body, 'captcha-delivery.com')) {
+        $provider = 'DataDome';
+        $kind = 'challenge page';
+    } elseif (str_contains($body, 'px-captcha') || str_contains($body, 'perimeterx')) {
+        $provider = 'PerimeterX';
+        $kind = 'challenge page';
+    } elseif (str_contains($body, 'access denied') && str_contains($body, 'reference #')) {
+        $provider = 'Akamai';
+        $kind = 'block page';
+    } elseif (str_contains($body, 'sucuri website firewall')) {
+        $provider = 'Sucuri';
+        $kind = 'block page';
+    } elseif (str_contains($body, 'aws-waf-token') || (str_contains($body, 'request blocked') && str_contains($body, 'aws'))) {
+        $provider = 'AWS WAF';
+        $kind = 'block page';
+    } elseif (in_array($status, [403, 429, 503], true)
+        && (str_contains($body, 'verify you are human')
+            || str_contains($body, 'are you a robot')
+            || str_contains($body, 'checking your browser')
+            || str_contains($body, 'captcha'))
+    ) {
+        $provider = 'bot protection';
+        $kind = 'challenge/block page';
+    }
+
+    if ($provider === '') {
+        return null;
+    }
+    return ['provider' => $provider, 'kind' => $kind, 'status' => $status];
+}
+
+function check_bot_block(array $ctx): array
+{
+    $findings = [];
+    $sig = bot_block_signature($ctx);
+    if ($sig === null) {
+        return $findings;
+    }
+    $findings[] = finding(
+        'info',
+        'Bot protection blocked the scan (' . $sig['provider'] . ' ' . $sig['kind'] . ')',
+        'The scanner got a ' . $sig['provider'] . ' ' . $sig['kind'] . ' (HTTP ' . $sig['status'] . '), not the real site. The findings and score in this report describe that page, not the application, so they may be misleading.',
+        'Re-scan from an allowed network, or use Manual assist → browser capture (the bookmarklet fetches the page in your own browser), or allowlist the scanner IP in the WAF.'
+    );
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
  * Login / brute-force protection, file upload, consent, WAF, errors
  * ------------------------------------------------------------------ */
 
@@ -1954,6 +2037,11 @@ function run_scan(string $rawUrl, array $opts = []): array
         $groups['injection'] = ['title' => 'Injection detection', 'findings' => check_injection($ctx)];
     }
 
+    $blocked = bot_block_signature($ctx);
+    if ($blocked !== null) {
+        $groups = ['reliability' => ['title' => 'Scan reliability', 'findings' => check_bot_block($ctx)]] + $groups;
+    }
+
     $counts = ['high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0, 'ok' => 0];
     foreach ($groups as $group) {
         foreach ($group['findings'] as $f) {
@@ -1988,9 +2076,12 @@ function run_scan(string $rawUrl, array $opts = []): array
         'counts' => $counts,
         'groups' => array_values($groups),
         'ai' => $ai,
+        'blocked' => $blocked,
         'meta' => [
             'duration' => round(microtime(true) - $started, 2),
-            'note' => $hc['private'] ? 'Target resolved to a private/local address - it was scanned over your network.' : '',
+            'note' => $blocked !== null
+                ? 'Bot protection (' . $blocked['provider'] . ') returned a ' . $blocked['kind'] . '. The findings below describe that page, not the real site.'
+                : ($hc['private'] ? 'Target resolved to a private/local address - it was scanned over your network.' : ''),
         ],
     ];
 }
@@ -2070,6 +2161,11 @@ function run_snapshot_scan(array $snap): array
     )];
     $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx))];
 
+    $blocked = bot_block_signature($ctx);
+    if ($blocked !== null) {
+        $groups = ['reliability' => ['title' => 'Scan reliability', 'findings' => check_bot_block($ctx)]] + $groups;
+    }
+
     $counts = ['high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0, 'ok' => 0];
     foreach ($groups as $group) {
         foreach ($group['findings'] as $f) {
@@ -2099,6 +2195,7 @@ function run_snapshot_scan(array $snap): array
         'counts' => $counts,
         'groups' => array_values($groups),
         'ai' => ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''],
+        'blocked' => $blocked,
         'meta' => [
             'duration' => round(microtime(true) - $started, 2),
             'note' => 'Browser snapshot (captured in your browser). Only the header, content and privacy checks run — TLS, cookies, DNS, files, ports, probes and AI are not included.',
