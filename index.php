@@ -57,8 +57,12 @@ render_head('Scanner');
 
             <div class="field">
                 <label for="snapshot-input">Browser capture or Cookie header</label>
-                <textarea id="snapshot-input" class="mono" rows="5" spellcheck="false" placeholder="Paste the capture JSON or a Cookie header here"></textarea>
+                <div class="textarea-wrap">
+                    <textarea id="snapshot-input" class="mono" rows="5" spellcheck="false" placeholder="Paste the capture JSON or a Cookie header here"></textarea>
+                    <button type="button" id="snapshot-paste" class="paste-button" title="Paste from the clipboard">Paste</button>
+                </div>
                 <small class="hint">The bookmarklet puts the capture JSON on your clipboard — paste it into this box. Leave this empty for a normal scan.</small>
+                <small class="hint" id="paste-status" role="status"></small>
             </div>
         </details>
 

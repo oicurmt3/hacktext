@@ -453,5 +453,33 @@
         });
     });
 
+    /* ---------------- paste button for the capture box ---------------- */
+
+    const pasteButton = document.getElementById('snapshot-paste');
+    const pasteStatus = document.getElementById('paste-status');
+    if (pasteButton) {
+        pasteButton.addEventListener('click', async function () {
+            const input = document.getElementById('snapshot-input');
+            if (!input) return;
+            pasteButton.disabled = true;
+            try {
+                const text = await navigator.clipboard.readText();
+                if (!text.trim()) {
+                    if (pasteStatus) pasteStatus.textContent = 'The clipboard is empty.';
+                    return;
+                }
+                input.value = text;
+                input.focus();
+                input.setSelectionRange(text.length, text.length);
+                if (pasteStatus) pasteStatus.textContent = 'Pasted from the clipboard (' + text.length + ' characters).';
+            } catch (err) {
+                input.focus();
+                if (pasteStatus) pasteStatus.textContent = 'Clipboard access was blocked. Press Ctrl+V (Cmd+V on a Mac) inside the box.';
+            } finally {
+                pasteButton.disabled = false;
+            }
+        });
+    }
+
     loadHistory();
 })();
