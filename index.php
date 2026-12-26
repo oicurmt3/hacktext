@@ -75,6 +75,14 @@ render_head('Scanner');
     </form>
 </section>
 
+<section id="results" class="results" hidden aria-live="polite">
+    <div id="progress" class="progress" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="progress-text">Scanning…</p>
+    </div>
+    <div id="report"></div>
+</section>
+
 <section class="manual-assist" aria-labelledby="snapshot-title">
     <h2 id="snapshot-title">Manual assist — browser snapshot</h2>
     <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then run the bookmarklet below on that page. It copies a snapshot of what the real visitor sees (status, headers, HTML). Paste it here to run the header, content and privacy checks on that response — no live requests are made from the server.</p>
@@ -90,14 +98,6 @@ render_head('Scanner');
         <small class="hint">The bookmarklet puts the JSON on your clipboard — paste it into this box.</small>
     </div>
     <div><button type="button" id="snapshot-analyse" class="primary">Analyse snapshot</button></div>
-</section>
-
-<section id="results" class="results" hidden aria-live="polite">
-    <div id="progress" class="progress" hidden>
-        <div class="spinner" aria-hidden="true"></div>
-        <p id="progress-text">Scanning…</p>
-    </div>
-    <div id="report"></div>
 </section>
 
 <section id="history" class="history" aria-labelledby="history-title">
