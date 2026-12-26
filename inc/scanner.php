@@ -315,17 +315,21 @@ function check_headers(array $ctx): array
         );
     } else {
         $weak = [];
+        $severe = [];
         if (stripos($csp, 'unsafe-inline') !== false) {
             $weak[] = "allows 'unsafe-inline'";
         }
         if (stripos($csp, 'unsafe-eval') !== false) {
-            $weak[] = "allows 'unsafe-eval'";
+            $severe[] = "allows 'unsafe-eval'";
         }
-        if (preg_match('~(?:^|;)\s*(?:default-src|script-src)\s+[^;]*\*~i', $csp)) {
-            $weak[] = 'uses a wildcard (*) source';
+        // Only a bare "*" (any source) is dangerous; a subdomain wildcard like *.cdn.example is normal.
+        if (preg_match('~(?:^|;)\s*(?:default-src|script-src)\b[^;]*?\*(?!\.)~i', $csp)) {
+            $severe[] = 'uses a wildcard (*) source';
         }
-        if ($weak !== []) {
-            $findings[] = finding('low', 'Content-Security-Policy is weak', 'CSP is present but ' . implode(', ', $weak) . ', which greatly reduces its protection.', "Tighten the policy and prefer nonces or hashes over 'unsafe-inline'.");
+        if ($severe !== [] || $weak !== []) {
+            $all = array_merge($severe, $weak);
+            $severity = $severe !== [] ? 'medium' : 'low';
+            $findings[] = finding($severity, 'Content-Security-Policy is weak', 'CSP is present but ' . implode(', ', $all) . ', which greatly reduces its protection.', "Tighten the policy and prefer nonces or hashes over 'unsafe-inline'.");
         } else {
             $findings[] = okf('Content-Security-Policy present', 'A CSP header is set without obvious wildcards or unsafe keywords.');
         }
