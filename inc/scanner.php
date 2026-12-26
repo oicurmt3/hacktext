@@ -1393,6 +1393,134 @@ function check_third_party_resources(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * Contact form hardening (CSRF, exposed email)
+ * ------------------------------------------------------------------ */
+
+function check_form_csrf(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+    $postForms = 0;
+    $withToken = 0;
+    foreach ($doc->getElementsByTagName('form') as $form) {
+        if (strtolower((string) $form->getAttribute('method') ?: 'get') !== 'post') {
+            continue;
+        }
+        $postForms++;
+        foreach ($form->getElementsByTagName('input') as $input) {
+            $type = strtolower((string) $input->getAttribute('type'));
+            $name = strtolower((string) $input->getAttribute('name'));
+            if ($type === 'hidden' && preg_match('~(csrf|_token|token|nonce|authenticity)~i', $name)) {
+                $withToken++;
+                break;
+            }
+        }
+    }
+    if ($postForms === 0) {
+        return $findings; // nothing to check
+    }
+    if ($withToken === $postForms) {
+        $findings[] = okf('Forms have CSRF protection', 'Every POST form includes a CSRF token field.');
+    } else {
+        $findings[] = finding(
+            'low',
+            'Form(s) without a visible CSRF token',
+            ($postForms - $withToken) . ' of ' . $postForms . ' POST form(s) have no CSRF token field, so they may be open to cross-site request forgery.',
+            'Add a server-generated CSRF token as a hidden field and validate it on submit.'
+        );
+    }
+    return $findings;
+}
+
+function check_exposed_email(array $ctx): array
+{
+    $findings = [];
+    $body = (string) $ctx['body'];
+    if ($body === '') {
+        return $findings;
+    }
+    $emails = [];
+    if (preg_match_all('~mailto:\s*([^\s"\'>]+)~i', $body, $m)) {
+        $emails = array_merge($emails, $m[1]);
+    }
+    if (preg_match_all('~[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}~', $body, $m2)) {
+        $emails = array_merge($emails, $m2[0]);
+    }
+    $emails = array_values(array_unique($emails));
+    if ($emails !== []) {
+        $findings[] = finding(
+            'info',
+            'Email address exposed in page',
+            'The page exposes an email address in its source (' . implode(', ', array_slice($emails, 0, 3)) . '), which invites scraping and spam.',
+            'Use a contact form with anti-spam protection, or obfuscate the address.'
+        );
+    } else {
+        $findings[] = okf('No email address exposed', 'No mailto: links or bare email addresses found in the page.');
+    }
+    return $findings;
+}
+
+function check_beta_cdn(array $ctx): array
+{
+    $findings = [];
+    $body = (string) $ctx['body'];
+    if ($body === '') {
+        return $findings;
+    }
+    $urls = [];
+    if (preg_match_all('~(?:src|href)\s*=\s*["\']([^"\']*(?:beta|alpha)[^"\']*)["\']~i', $body, $m)) {
+        $urls = $m[1];
+    }
+    $urls = array_values(array_unique($urls));
+    if ($urls !== []) {
+        $findings[] = finding(
+            'low',
+            'Beta/pre-release library version loaded',
+            'A resource URL suggests a beta or pre-release version: ' . implode(', ', array_slice($urls, 0, 2)) . '.',
+            'Pin a current stable release and add Subresource Integrity.'
+        );
+    } else {
+        $findings[] = okf('No beta/pre-release library versions', 'No resource URLs suggest beta or pre-release versions.');
+    }
+    return $findings;
+}
+
+function check_tracking_scripts(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+    $trackers = [];
+    foreach ($doc->getElementsByTagName('script') as $script) {
+        $src = (string) $script->getAttribute('src');
+        if ($src === '') {
+            continue;
+        }
+        $base = strtolower(basename((string) parse_url($src, PHP_URL_PATH)));
+        if (preg_match('~(?:^|[._-])(track|tracking|analytics|pixel|telemetry|beacon|fingerprint)(?:[._-]|$)~i', $base)) {
+            $trackers[] = $src;
+        }
+    }
+    $trackers = array_values(array_unique($trackers));
+    if ($trackers !== []) {
+        $findings[] = finding(
+            'info',
+            'Tracking/analytics script detected',
+            'A script name suggests tracking or analytics: ' . implode(', ', array_slice($trackers, 0, 3)) . '.',
+            'Review what it collects and where it sends data; disclose it in a privacy policy.'
+        );
+    } else {
+        $findings[] = okf('No tracking scripts detected', 'No script names suggest tracking or analytics.');
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
 
@@ -1450,7 +1578,7 @@ function run_scan(string $rawUrl, array $opts = []): array
     $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx))];
     $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx))];
     $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(check_cookies($ctx), check_session_without_login($ctx))];
-    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => check_disclosure($ctx)];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
         check_forms_https($ctx),
@@ -1460,8 +1588,10 @@ function run_scan(string $rawUrl, array $opts = []): array
         check_canvas_fingerprinting($ctx),
         check_admin_entry($ctx),
         check_inline_csp($ctx),
+        check_form_csrf($ctx),
+        check_beta_cdn($ctx),
     )];
-    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx))];
+    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx))];
     $groups['files'] = ['title' => 'Exposed files & directories', 'findings' => check_files($ctx)];
     $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
     $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];
