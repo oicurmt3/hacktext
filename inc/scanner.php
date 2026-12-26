@@ -1667,46 +1667,53 @@ function bot_block_signature(array $ctx): ?array
 {
     $status = (int) ($ctx['status'] ?? 0);
     $body = strtolower((string) ($ctx['body'] ?? ''));
+    $headers = is_array($ctx['headers'] ?? null) ? $ctx['headers'] : [];
+    $cfMitigated = strtolower(header_first($headers, 'cf-mitigated'));
+
+    $blockStatus = in_array($status, [403, 429, 503], true);
+    $cfMarked = ($cfMitigated === 'challenge' || $cfMitigated === 'block');
 
     $provider = '';
     $kind = '';
 
-    if (str_contains($body, 'just a moment...')
+    // Cloudflare's challenge-platform script is also injected into normal 200
+    // pages, so body markers alone only count for a block status (or when the
+    // page is clearly the challenge page).
+    $cfBody = str_contains($body, 'just a moment...')
         || str_contains($body, 'enable javascript and cookies to continue')
         || str_contains($body, 'cf_chl_opt')
         || str_contains($body, 'cf_chl_')
         || str_contains($body, '/cdn-cgi/challenge-platform')
         || str_contains($body, 'cf-browser-verification')
-        || str_contains($body, '__cf_chl')
-    ) {
+        || str_contains($body, '__cf_chl');
+    $cfTitle = str_contains($body, 'attention required! | cloudflare')
+        || str_contains($body, '<title>just a moment...');
+
+    if ($cfMarked || $cfTitle || ($blockStatus && $cfBody)) {
         $provider = 'Cloudflare';
-        $kind = 'challenge page';
-    } elseif (str_contains($body, 'attention required! | cloudflare')
-        || str_contains($body, 'error 1020')
-        || str_contains($body, 'cf-error-details')
-        || str_contains($body, 'you have been blocked')
-    ) {
-        $provider = 'Cloudflare';
-        $kind = 'block page';
-    } elseif (str_contains($body, 'incapsula incident id') || str_contains($body, '_incapsula_resource')) {
+        $kind = ($cfMitigated === 'block'
+            || str_contains($body, 'attention required')
+            || str_contains($body, 'error 1020')
+            || str_contains($body, 'cf-error-details')) ? 'block page' : 'challenge page';
+    } elseif ($blockStatus && (str_contains($body, 'incapsula incident id') || str_contains($body, '_incapsula_resource'))) {
         $provider = 'Imperva/Incapsula';
         $kind = 'block page';
-    } elseif (str_contains($body, 'datadome') || str_contains($body, 'captcha-delivery.com')) {
+    } elseif ($blockStatus && (str_contains($body, 'datadome') || str_contains($body, 'captcha-delivery.com'))) {
         $provider = 'DataDome';
         $kind = 'challenge page';
-    } elseif (str_contains($body, 'px-captcha') || str_contains($body, 'perimeterx')) {
+    } elseif ($blockStatus && (str_contains($body, 'px-captcha') || str_contains($body, 'perimeterx'))) {
         $provider = 'PerimeterX';
         $kind = 'challenge page';
-    } elseif (str_contains($body, 'access denied') && str_contains($body, 'reference #')) {
+    } elseif ($blockStatus && str_contains($body, 'access denied') && str_contains($body, 'reference #')) {
         $provider = 'Akamai';
         $kind = 'block page';
-    } elseif (str_contains($body, 'sucuri website firewall')) {
+    } elseif ($blockStatus && str_contains($body, 'sucuri website firewall')) {
         $provider = 'Sucuri';
         $kind = 'block page';
-    } elseif (str_contains($body, 'aws-waf-token') || (str_contains($body, 'request blocked') && str_contains($body, 'aws'))) {
+    } elseif ($blockStatus && (str_contains($body, 'aws-waf-token') || (str_contains($body, 'request blocked') && str_contains($body, 'aws')))) {
         $provider = 'AWS WAF';
         $kind = 'block page';
-    } elseif (in_array($status, [403, 429, 503], true)
+    } elseif ($blockStatus
         && (str_contains($body, 'verify you are human')
             || str_contains($body, 'are you a robot')
             || str_contains($body, 'checking your browser')
