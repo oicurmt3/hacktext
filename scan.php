@@ -28,6 +28,7 @@ $opts = [
     'ai' => !empty($_POST['ai']),
     'active' => !empty($_POST['active']),
     'browser_ua' => !empty($_POST['browser_ua']),
+    'cookies' => post_string('cookies', 8192),
 ];
 
 $result = run_scan($url, $opts);

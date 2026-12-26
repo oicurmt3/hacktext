@@ -103,6 +103,13 @@ h2 { font-size: 1.35rem; margin: 28px 0 12px; }
 .field input:focus, button:focus, .option input:focus-visible {
     outline: 2px solid var(--focus); outline-offset: 2px;
 }
+.field textarea {
+    font: inherit; padding: 12px 14px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--text); width: 100%;
+    resize: vertical;
+}
+.field textarea:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+details > summary { cursor: pointer; font-weight: 600; }
 
 .options { display: grid; gap: 12px; }
 .option { display: flex; gap: 10px; align-items: flex-start; }

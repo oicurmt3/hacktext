@@ -195,6 +195,22 @@ function http_cookie_reset(): void
     unset($GLOBALS['http_cookie_file']);
 }
 
+/** True when user-supplied cookies may be sent to this URL's host. */
+function http_extra_cookie_applies(string $url): bool
+{
+    if (empty($GLOBALS['http_extra_cookies'])) {
+        return false;
+    }
+    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+    $target = strtolower((string) ($GLOBALS['http_cookie_host'] ?? ''));
+    if ($host === '' || $target === '') {
+        return false;
+    }
+    $host = preg_replace('~^www\.~', '', $host) ?? $host;
+    $target = preg_replace('~^www\.~', '', $target) ?? $target;
+    return $host === $target || str_ends_with($host, '.' . $target) || str_ends_with($target, '.' . $host);
+}
+
 /**
  * Fetch a URL and return status, headers, capped body, timing and TLS info.
  *
@@ -304,6 +320,9 @@ function http_fetch(string $url, array $opts = []): array
     if ($caBundle !== '' && is_file($caBundle)) {
         curl_setopt($ch, CURLOPT_CAINFO, $caBundle);
     }
+    if (http_extra_cookie_applies($url)) {
+        curl_setopt($ch, CURLOPT_COOKIE, (string) $GLOBALS['http_extra_cookies']);
+    }
 
     $executed = curl_exec($ch);
     $errno = (int) curl_errno($ch);
@@ -375,10 +394,14 @@ function http_fetch_fallback(string $url, array $opts, array $result): array
     $started = microtime(true);
     $caBundle = (string) ($opts['ca_bundle'] ?? cfg('ca_bundle', ''));
     $ua = (string) ($opts['user_agent'] ?? cfg('user_agent', 'HackText-Security-Scanner/1.0'));
+    $fallbackHeader = "User-Agent: {$ua}\r\nAccept: text/html,*/*\r\n";
+    if (http_extra_cookie_applies($url)) {
+        $fallbackHeader .= 'Cookie: ' . $GLOBALS['http_extra_cookies'] . "\r\n";
+    }
     $context = stream_context_create([
         'http' => [
             'method' => strtoupper((string) ($opts['method'] ?? 'GET')),
-            'header' => "User-Agent: {$ua}\r\nAccept: text/html,*/*\r\n",
+            'header' => $fallbackHeader,
             'timeout' => (int) ($opts['timeout'] ?? cfg('timeout', 20)),
             'follow_location' => (bool) ($opts['follow'] ?? true),
             'max_redirects' => (int) ($opts['max_redirects'] ?? cfg('max_redirects', 5)),

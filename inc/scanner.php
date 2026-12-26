@@ -1878,6 +1878,13 @@ function run_scan(string $rawUrl, array $opts = []): array
     http_cookie_reset();
 
     $host = (string) parse_url($url, PHP_URL_HOST);
+
+    // Optional manual assist: cookies copied from a browser session.
+    $extraCookies = trim((string) ($opts['cookies'] ?? ''));
+    $extraCookies = preg_replace('~^\s*cookie\s*:\s*~i', '', $extraCookies) ?? $extraCookies;
+    $GLOBALS['http_extra_cookies'] = str_replace(["\r", "\n"], ' ', $extraCookies);
+    $GLOBALS['http_cookie_host'] = strtolower($host);
+
     $hc = host_classification($host);
     if (!$hc['ok']) {
         return scan_error($hc['reason']);

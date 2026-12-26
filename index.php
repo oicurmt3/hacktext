@@ -41,6 +41,17 @@ render_head('Scanner');
             </label>
         </div>
 
+        <details class="field">
+            <summary>Browser cookies (optional — manual assist)</summary>
+            <label for="cookies">Paste cookies from your browser session</label>
+            <textarea id="cookies" name="cookies" rows="2" spellcheck="false"
+                      placeholder="name=value; name2=value2"></textarea>
+            <small class="hint">In DevTools → Network, open the page request and copy the
+                <code>Cookie</code> request header. Sent only to the scanned host.
+                Cloudflare's <code>cf_clearance</code> is tied to your IP and browser, so it may not
+                validate from the scanner's server.</small>
+        </details>
+
         <label class="option confirm">
             <input type="checkbox" name="confirm" id="opt-confirm" required>
             <span>I own this site, or I have explicit permission to test it.</span>
