@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "HackText cookie helper",
+  "version": "1.0.0",
+  "description": "Copy all cookies for the current site, including HttpOnly, in the format HackText expects.",
+  "permissions": ["cookies", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "HackText cookies",
+    "default_popup": "popup.html"
+  }
+}

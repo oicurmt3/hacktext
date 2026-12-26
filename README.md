@@ -52,6 +52,19 @@ and asks for a structured report: extra security risks, privacy risks, and
 prioritised fixes. The target's content is treated as *untrusted data* by the
 model, so a page can't prompt-inject it.
 
+## Manual assist (when bot protection blocks the scanner)
+
+- **Browser snapshot bookmarklet** - the "Manual assist" card has a draggable
+  bookmarklet. On the target page it fetches the page in your own browser (your
+  cookies and TLS) and copies a JSON snapshot; paste it into the snapshot box to
+  run the header, content and privacy checks on that response.
+- **Browser cookies** - optional field; paste the `Cookie` request header from
+  DevTools → Network (includes HttpOnly cookies). A "HackText cookies" bookmarklet
+  copies only the non-HttpOnly ones.
+- **Browser extension** (`extension/`, Chrome/Edge) - reads all cookies for the
+  current site through the `cookies` API (including HttpOnly) and copies them in
+  the format the cookie field expects. See `extension/README.md`.
+
 ## Run it
 
 Double-click `run.cmd` (starts PHP's built-in server on `http://127.0.0.1:8090`),
@@ -94,3 +107,4 @@ bundled at `inc/cacert.pem`.
 - `inc/history.php` - scan-history storage.
 - `data/` - history file (denied by `.htaccess`).
 - `assets/` - styles and the safe (textContent-only) renderer.
+- `extension/` - Chrome/Edge cookie helper (load unpacked; see its README).
