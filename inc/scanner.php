@@ -1777,18 +1777,26 @@ function check_cms(array $ctx): array
     $findings = [];
     $body = strtolower((string) $ctx['body']);
 
-    // CMS/technology version in a <meta name="generator"> tag.
-    $doc = html_doc((string) $ctx['body']);
+    // CMS/technology version: from a <meta name="generator"> tag or a WordPress asset ?ver= query string.
+    $html = (string) $ctx['body'];
+    $version = '';
+    $doc = html_doc($html);
     if ($doc !== null) {
         foreach ($doc->getElementsByTagName('meta') as $meta) {
             if (strtolower((string) $meta->getAttribute('name')) === 'generator') {
                 $content = trim((string) $meta->getAttribute('content'));
-                if (preg_match('~\d+(\.\d+)+~', $content)) {
-                    $findings[] = finding('low', 'CMS/technology version disclosed', 'The page reveals its software version in a generator meta tag: ' . $content . '. This helps attackers pick known exploits.', 'Remove the generator meta tag or suppress the version.');
+                if (preg_match('~\d+(\.\d+)+~', $content, $m)) {
+                    $version = $m[0];
                 }
                 break;
             }
         }
+    }
+    if ($version === '' && preg_match('~(?:wp-content|wp-includes)[^"\'\s]*[?&]ver=(\d+(?:\.\d+)+)~i', $html, $m)) {
+        $version = $m[1];
+    }
+    if ($version !== '') {
+        $findings[] = finding('low', 'CMS/technology version disclosed', 'The page reveals its software version (' . $version . '), which helps attackers pick known exploits.', 'Remove the generator meta tag or asset version query strings, or suppress the version.');
     }
 
     // WordPress XML-RPC endpoint (a common brute-force / DDoS amplification vector).
