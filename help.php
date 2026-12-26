@@ -49,6 +49,7 @@ render_head('How it scans');
         <div class="check"><h3>API keys / secrets in page source</h3><p>Searches the HTML for known key patterns: Google API keys (<code>AIza…</code>), Stripe secrets (<code>sk_live_…</code>), AWS access keys (<code>AKIA…</code>), GitHub tokens (<code>ghp_…</code>) and Slack tokens (<code>xox…</code>).</p></div>
         <div class="check"><h3>Web application firewall</h3><p>Detects common WAF signatures (Cloudflare, Akamai, Sucuri, Incapsula, AWS) in the response headers.</p></div>
         <div class="check"><h3>Verbose error messages</h3><p>Flags internal error text (stack traces, SQL errors) leaked into the page.</p></div>
+        <div class="check"><h3>CMS version / XML-RPC</h3><p>Flags a software version in a <code>generator</code> meta tag and, for WordPress sites, checks whether the <code>xmlrpc.php</code> endpoint is reachable.</p></div>
     </section>
 
     <section>

@@ -1769,6 +1769,41 @@ function check_verbose_errors(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * CMS disclosure and dangerous endpoints
+ * ------------------------------------------------------------------ */
+
+function check_cms(array $ctx): array
+{
+    $findings = [];
+    $body = strtolower((string) $ctx['body']);
+
+    // CMS/technology version in a <meta name="generator"> tag.
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc !== null) {
+        foreach ($doc->getElementsByTagName('meta') as $meta) {
+            if (strtolower((string) $meta->getAttribute('name')) === 'generator') {
+                $content = trim((string) $meta->getAttribute('content'));
+                if (preg_match('~\d+(\.\d+)+~', $content)) {
+                    $findings[] = finding('low', 'CMS/technology version disclosed', 'The page reveals its software version in a generator meta tag: ' . $content . '. This helps attackers pick known exploits.', 'Remove the generator meta tag or suppress the version.');
+                }
+                break;
+            }
+        }
+    }
+
+    // WordPress XML-RPC endpoint (a common brute-force / DDoS amplification vector).
+    if (str_contains($body, 'wp-content') || str_contains($body, 'wp-includes') || str_contains($body, 'wordpress')) {
+        $origin = origin_of($ctx['final_url']);
+        $res = http_fetch($origin . '/xmlrpc.php', ['max_bytes' => 65536]);
+        if ($res['status'] === 200 || $res['status'] === 405) {
+            $findings[] = finding('low', 'XML-RPC endpoint exposed', 'The WordPress XML-RPC endpoint (xmlrpc.php) is reachable, a common brute-force and DDoS amplification vector.', 'Disable XML-RPC unless it is genuinely needed.');
+        }
+    }
+
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
 
@@ -1826,7 +1861,7 @@ function run_scan(string $rawUrl, array $opts = []): array
     $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx), check_response_stability($ctx))];
     $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx))];
     $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(check_cookies($ctx), check_session_without_login($ctx))];
-    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx))];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_cms($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
         check_forms_https($ctx),
