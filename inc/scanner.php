@@ -1656,6 +1656,119 @@ function check_response_stability(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * Login / brute-force protection, file upload, consent, WAF, errors
+ * ------------------------------------------------------------------ */
+
+function check_login_security(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+    $hasLogin = false;
+    foreach ($doc->getElementsByTagName('form') as $form) {
+        foreach ($form->getElementsByTagName('input') as $input) {
+            if (strtolower((string) $input->getAttribute('type')) === 'password') {
+                $hasLogin = true;
+                break 2;
+            }
+        }
+    }
+    if (!$hasLogin) {
+        return $findings;
+    }
+    $body = strtolower((string) $ctx['body']);
+    $hasCaptcha = str_contains($body, 'recaptcha') || str_contains($body, 'hcaptcha')
+        || str_contains($body, 'turnstile') || str_contains($body, 'captcha');
+    if ($hasCaptcha) {
+        $findings[] = okf('Login form has CAPTCHA protection', 'A login form is present and a CAPTCHA/reCAPTCHA is referenced, which helps against brute force.');
+    } else {
+        $findings[] = finding('info', 'Login form has no visible CAPTCHA', 'A login form is present but no CAPTCHA/reCAPTCHA is referenced in the page, so brute-force protection cannot be confirmed externally.', 'Add a CAPTCHA/reCAPTCHA and rate limiting to the login.');
+    }
+    return $findings;
+}
+
+function check_file_upload(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc === null) {
+        return $findings;
+    }
+    foreach ($doc->getElementsByTagName('input') as $input) {
+        if (strtolower((string) $input->getAttribute('type')) === 'file') {
+            $findings[] = finding('info', 'File upload form present', 'The page has a file-upload field. Server-side validation (MIME type by magic bytes, renaming, size limits) cannot be confirmed externally.', 'Validate files server-side and store them outside the web root.');
+            break;
+        }
+    }
+    return $findings;
+}
+
+function check_consent_platform(array $ctx): array
+{
+    $findings = [];
+    $body = strtolower((string) $ctx['body']);
+    if ($body === '') {
+        return $findings;
+    }
+    $found = [];
+    foreach (['onetrust', 'cookiebot', 'usercentrics', 'didomi', 'quantcast', 'trustarc', 'cookieyes', 'consentmanager', 'borlabs', 'complianz'] as $platform) {
+        if (str_contains($body, $platform)) {
+            $found[] = $platform;
+        }
+    }
+    if ($found !== []) {
+        $findings[] = okf('Consent management platform detected', 'A consent platform is referenced (' . implode(', ', array_slice($found, 0, 2)) . ').');
+    } elseif (trackers_found($ctx) !== []) {
+        $findings[] = finding('info', 'Trackers present with no consent platform', 'Third-party trackers are loaded but no consent management platform was detected in the page.', 'Add a consent management platform or load trackers only after opt-in.');
+    }
+    return $findings;
+}
+
+function check_waf(array $ctx): array
+{
+    $findings = [];
+    $headers = $ctx['headers'];
+    $server = strtolower(header_first($headers, 'server'));
+    $waf = '';
+    if (str_contains($server, 'cloudflare') || header_first($headers, 'cf-ray') !== '') {
+        $waf = 'Cloudflare';
+    } elseif (header_first($headers, 'x-sucuri-id') !== '' || str_contains($server, 'sucuri')) {
+        $waf = 'Sucuri';
+    } elseif (str_contains($server, 'akamai') || header_first($headers, 'x-akamai-transformed') !== '') {
+        $waf = 'Akamai';
+    } elseif (str_contains($server, 'incapsula') || header_first($headers, 'x-cdn') !== '') {
+        $waf = 'Incapsula';
+    } elseif (header_first($headers, 'x-amzn-requestid') !== '' || header_first($headers, 'x-amz-cf-id') !== '') {
+        $waf = 'AWS';
+    }
+    if ($waf !== '') {
+        $findings[] = okf('Web application firewall detected', 'The site appears to sit behind a WAF: ' . $waf . '.');
+    }
+    return $findings;
+}
+
+function check_verbose_errors(array $ctx): array
+{
+    $findings = [];
+    $body = (string) $ctx['body'];
+    if ($body === '') {
+        return $findings;
+    }
+    $hits = [];
+    foreach (['Fatal error', 'Stack trace', 'Traceback (most recent call last)', 'Uncaught Exception', 'Uncaught Error', 'SQLSTATE', 'PDOException'] as $pattern) {
+        if (stripos($body, $pattern) !== false) {
+            $hits[] = $pattern;
+        }
+    }
+    if ($hits !== []) {
+        $findings[] = finding('low', 'Verbose error messages in page', 'The page reveals internal error text (' . implode(', ', array_slice($hits, 0, 4)) . '), which gives an attacker implementation details.', 'Turn off display_errors and show generic error pages.');
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
 
@@ -1713,7 +1826,7 @@ function run_scan(string $rawUrl, array $opts = []): array
     $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx), check_response_stability($ctx))];
     $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx))];
     $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(check_cookies($ctx), check_session_without_login($ctx))];
-    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx))];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
         check_forms_https($ctx),
@@ -1726,8 +1839,10 @@ function run_scan(string $rawUrl, array $opts = []): array
         check_form_csrf($ctx),
         check_beta_cdn($ctx),
         check_javascript_urls($ctx),
+        check_login_security($ctx),
+        check_file_upload($ctx),
     )];
-    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx))];
+    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx))];
     $groups['files'] = ['title' => 'Exposed files & directories', 'findings' => check_files($ctx)];
     $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
     $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];

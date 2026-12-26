@@ -47,6 +47,8 @@ render_head('How it scans');
         <div class="check"><h3>Server / technology version</h3><p>Reads <code>Server</code>, <code>X-Powered-By</code>, <code>X-AspNet-Version</code>, <code>X-Generator</code> and <code>X-Runtime</code> and flags any that reveal a software version.</p></div>
         <div class="check"><h3>Email address exposure</h3><p>Searches the HTML for <code>mailto:</code> links and bare email addresses.</p></div>
         <div class="check"><h3>API keys / secrets in page source</h3><p>Searches the HTML for known key patterns: Google API keys (<code>AIza…</code>), Stripe secrets (<code>sk_live_…</code>), AWS access keys (<code>AKIA…</code>), GitHub tokens (<code>ghp_…</code>) and Slack tokens (<code>xox…</code>).</p></div>
+        <div class="check"><h3>Web application firewall</h3><p>Detects common WAF signatures (Cloudflare, Akamai, Sucuri, Incapsula, AWS) in the response headers.</p></div>
+        <div class="check"><h3>Verbose error messages</h3><p>Flags internal error text (stack traces, SQL errors) leaked into the page.</p></div>
     </section>
 
     <section>
@@ -61,6 +63,9 @@ render_head('How it scans');
         <div class="check"><h3>Inline scripts / handlers</h3><p>Counts inline <code>&lt;script&gt;</code> blocks and inline <code>onclick</code>/<code>onload</code> handlers, which block a strict CSP.</p></div>
         <div class="check"><h3>Form CSRF token</h3><p>Checks POST forms for a hidden CSRF/token/nonce field.</p></div>
         <div class="check"><h3>Beta / pre-release library</h3><p>Flags resource URLs whose path suggests a beta or alpha version.</p></div>
+        <div class="check"><h3>javascript: URLs</h3><p>Flags <code>javascript:</code> URLs, which are an XSS vector if any part is user-controlled.</p></div>
+        <div class="check"><h3>Login / CAPTCHA</h3><p>Detects login forms and whether a CAPTCHA/reCAPTCHA is referenced, as a hint at brute-force protection.</p></div>
+        <div class="check"><h3>File upload</h3><p>Flags file-upload fields (server-side validation cannot be confirmed externally).</p></div>
     </section>
 
     <section>
@@ -69,6 +74,7 @@ render_head('How it scans');
         <div class="check"><h3>Known trackers</h3><p>Searches the page and its resource hosts for ~20 known trackers (Google Analytics/Ads, Facebook Pixel, Hotjar, FullStory, Clarity, TikTok, LinkedIn Insight, Criteo, and more).</p></div>
         <div class="check"><h3>Third-party resource hosts</h3><p>Flags loading from common CDN/font/map/WAF hosts (Google Fonts, jsDelivr, Google Maps, AWS WAF, etc.).</p></div>
         <div class="check"><h3>Tracking scripts</h3><p>Flags scripts whose filename suggests tracking (<code>track.js</code>, <code>analytics.js</code>, <code>pixel.js</code>, …).</p></div>
+        <div class="check"><h3>Consent management platform</h3><p>Detects consent platforms (OneTrust, Cookiebot, …) and flags trackers loaded without one.</p></div>
     </section>
 
     <section>
