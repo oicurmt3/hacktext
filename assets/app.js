@@ -397,10 +397,15 @@
             // else is treated as a Cookie header for a live scan.
             let isCapture = false;
             if (text.charAt(0) === '{') {
-                try {
-                    const parsed = JSON.parse(text);
-                    isCapture = !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
-                } catch (e) { isCapture = false; }
+                let parsed = null;
+                try { parsed = JSON.parse(text); } catch (e) { parsed = null; }
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    showError('That looks like capture JSON but it could not be read. Copy it again with the bookmarklet, without editing it.');
+                    results.hidden = false;
+                    results.scrollIntoView({ behavior: 'smooth' });
+                    return;
+                }
+                isCapture = true;
             }
 
             if (!isCapture) {
