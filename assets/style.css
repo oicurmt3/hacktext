@@ -109,7 +109,23 @@ h2 { font-size: 1.35rem; margin: 28px 0 12px; }
     resize: vertical;
 }
 .field textarea:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.field textarea.mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.45;
+}
 details > summary { cursor: pointer; font-weight: 600; }
+
+.manual-assist {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-top: 16px;
+    display: grid;
+    gap: 14px;
+}
+.manual-assist h2 { margin: 0; }
+.manual-assist .hint { margin: 0; }
 
 .options { display: grid; gap: 12px; }
 .option { display: flex; gap: 10px; align-items: flex-start; }
