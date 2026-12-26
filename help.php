@@ -19,13 +19,13 @@ render_head('How it scans');
         presents the scanner as a desktop browser (browser headers, a per-scan cookie jar, gzip
         decoding), which can get past bot-management (Cloudflare/Akamai) responses that differ
         from what real visitors see.
-        <em>Browser cookies</em> lets you paste your own browser's request cookie header for that
-        site (DevTools → Network → the page request), e.g. after solving a challenge by hand.
-        They are sent only to the scanned host. Note that Cloudflare's <code>cf_clearance</code>
-        is tied to your IP and browser, so it may not validate from the scanner's server.
-        <em>Manual assist</em> also offers a bookmarklet that snapshots a page from your own
-        browser (status, headers, HTML); paste the snapshot to run the header, content and
-        privacy checks on the browser-visible response.
+        <em>Manual assist</em> offers a bookmarklet that captures a page from your own browser
+        (status, headers, HTML and readable cookies). Paste that capture to run the header,
+        content and privacy checks on the browser-visible response. You can also paste a plain
+        <code>Cookie</code> header (DevTools → Network → the page request), e.g. after solving a
+        challenge by hand: that runs a full live scan with those cookies. Cookies are sent only
+        to the scanned host. Note that Cloudflare's <code>cf_clearance</code> is tied to your IP
+        and browser, so it may not validate from the scanner's server.
     </p>
 
     <section>

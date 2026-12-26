@@ -384,7 +384,7 @@
         }
     });
 
-    /* ---------------- manual assist: browser snapshot ---------------- */
+    /* ---------------- manual assist: browser capture ---------------- */
 
     const snapshotButton = document.getElementById('snapshot-analyse');
     const snapshotInput = document.getElementById('snapshot-input');
@@ -392,13 +392,47 @@
         snapshotButton.addEventListener('click', async function () {
             const text = snapshotInput.value.trim();
             if (!text) return;
+
+            // A capture JSON (from the bookmarklet) is analysed offline; anything
+            // else is treated as a Cookie header for a live scan.
+            let isCapture = false;
+            if (text.charAt(0) === '{') {
+                try {
+                    const parsed = JSON.parse(text);
+                    isCapture = !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
+                } catch (e) { isCapture = false; }
+            }
+
+            if (!isCapture) {
+                if (!document.getElementById('url').value.trim()) {
+                    showError('Enter the Website URL first, then paste the Cookie header.');
+                    results.hidden = false;
+                    results.scrollIntoView({ behavior: 'smooth' });
+                    return;
+                }
+                if (!document.getElementById('opt-confirm').checked) {
+                    showError('Confirm that you own the site or have permission to test it.');
+                    results.hidden = false;
+                    report.scrollIntoView({ behavior: 'smooth' });
+                    return;
+                }
+            }
+
             const timer = progressCycle();
+            snapshotButton.disabled = true;
             results.hidden = false;
             progress.hidden = false;
             clearReport();
             results.scrollIntoView({ behavior: 'smooth' });
             try {
-                const resp = await fetch('snapshot.php', { method: 'POST', body: new URLSearchParams({ snapshot: text }) });
+                let resp;
+                if (isCapture) {
+                    resp = await fetch('snapshot.php', { method: 'POST', body: new URLSearchParams({ snapshot: text }) });
+                } else {
+                    const body = new FormData(form);
+                    body.set('cookies', text);
+                    resp = await fetch('scan.php', { method: 'POST', body: body });
+                }
                 if (resp.status === 401) { window.location.href = 'login.php'; return; }
                 const data = await resp.json().catch(function () { return null; });
                 if (!data) showError('The scanner returned an unreadable response.');
@@ -407,7 +441,9 @@
                 showError('Could not reach the scanner: ' + err.message);
             } finally {
                 clearInterval(timer);
+                snapshotButton.disabled = false;
                 progress.hidden = true;
+                loadHistory();
             }
         });
     }

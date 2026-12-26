@@ -15,9 +15,9 @@ site, because it uses the `chrome.cookies` API.
 
 1. Open the site you are testing (in the tab where you passed any challenge).
 2. Click the extension icon → **Copy cookies for this site**.
-3. Paste (`Ctrl+V`) into HackText → **Browser cookies (optional — manual assist)** →
-   *Paste cookies from your browser session*.
-4. Tick **I own this site…** and run the scan.
+3. In HackText, enter the Website URL and tick the permission box.
+4. Paste (`Ctrl+V`) into **Manual assist — browser capture** and press
+   **Analyse capture** — a Cookie header there runs a full live scan with it.
 
 The popup shows how many cookies were copied and how many were HttpOnly.
 

@@ -54,16 +54,17 @@ model, so a page can't prompt-inject it.
 
 ## Manual assist (when bot protection blocks the scanner)
 
-- **Browser snapshot bookmarklet** - the "Manual assist" card has a draggable
-  bookmarklet. On the target page it fetches the page in your own browser (your
-  cookies and TLS) and copies a JSON snapshot; paste it into the snapshot box to
-  run the header, content and privacy checks on that response.
-- **Browser cookies** - optional field; paste the `Cookie` request header from
-  DevTools → Network (includes HttpOnly cookies). A "HackText cookies" bookmarklet
-  copies only the non-HttpOnly ones.
-- **Browser extension** (`extension/`, Chrome/Edge) - reads all cookies for the
-  current site through the `cookies` API (including HttpOnly) and copies them in
-  the format the cookie field expects. See `extension/README.md`.
+The "Manual assist — browser capture" card has one draggable bookmarklet. On the
+target page it fetches the page in your own browser (your cookies and TLS) and
+copies a capture: status, headers, HTML and readable cookies. Paste it into the
+capture box and press **Analyse capture** to run the header, content and privacy
+checks on that response.
+
+The same box accepts a plain `Cookie` header (e.g. DevTools → Network, which
+includes HttpOnly cookies) and runs a full live scan with those cookies. The
+browser extension (`extension/`, Chrome/Edge) reads all cookies including
+HttpOnly via the `cookies` API and copies them in that format. See
+`extension/README.md`.
 
 ## Run it
 

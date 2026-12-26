@@ -10,11 +10,7 @@ require_admin();
 $aiAvailable = deepseek_available();
 
 $bookmarklet = <<<'JS'
-javascript:(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const s=JSON.stringify({url:location.href,final_url:r.url,status:r.status,headers:h,body:await r.text()});try{await navigator.clipboard.writeText(s);alert('HackText snapshot copied ('+s.length+' chars). Paste it into HackText -> Manual assist -> Analyse snapshot.')}catch(x){prompt('Copy this snapshot JSON:',s)}}catch(e){alert('HackText snapshot failed: '+e)}})()
-JS;
-
-$cookieBookmarklet = <<<'JS'
-javascript:(()=>{const c=document.cookie;if(!c){alert('No JavaScript-readable cookies on this page. HttpOnly cookies (like Cloudflare cf_clearance) cannot be read by a bookmarklet - use DevTools > Network > the request > Cookie header instead.');return}const n=c.split('; ').length;try{navigator.clipboard.writeText(c);alert('Copied '+n+' cookie(s). Paste into HackText -> Browser cookies. HttpOnly cookies are not included.')}catch(e){prompt('Copy these cookies into HackText:',c)}})()
+javascript:(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const s=JSON.stringify({url:location.href,final_url:r.url,status:r.status,headers:h,body:await r.text(),cookies:document.cookie});try{await navigator.clipboard.writeText(s);alert('HackText capture copied ('+s.length+' chars). Paste it into HackText -> Manual assist -> Analyse capture.')}catch(x){prompt('Copy this capture JSON:',s)}}catch(e){alert('HackText capture failed: '+e)}})()
 JS;
 
 render_head('Scanner');
@@ -50,22 +46,6 @@ render_head('Scanner');
             </label>
         </div>
 
-        <details class="field">
-            <summary>Browser cookies (optional — manual assist)</summary>
-            <label for="cookies">Paste cookies from your browser session</label>
-            <textarea id="cookies" name="cookies" rows="2" spellcheck="false"
-                      placeholder="name=value; name2=value2"></textarea>
-            <small class="hint">In DevTools → Network, open the page request and copy the
-                <code>Cookie</code> request header. Sent only to the scanned host.
-                Cloudflare's <code>cf_clearance</code> is tied to your IP and browser, so it may not
-                validate from the scanner's server.</small>
-            <p class="bookmarklet-row">
-                <a id="cookie-bookmarklet-link" class="bookmarklet" href="<?= e($cookieBookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText cookies</a>
-                <span class="hint">Drag to your bookmarks bar, then click it on the site. Reads only
-                    non-HttpOnly cookies via <code>document.cookie</code> — HttpOnly ones are not included.</span>
-            </p>
-        </details>
-
         <label class="option confirm">
             <input type="checkbox" name="confirm" id="opt-confirm" required>
             <span>I own this site, or I have explicit permission to test it.</span>
@@ -84,20 +64,20 @@ render_head('Scanner');
 </section>
 
 <section class="manual-assist" aria-labelledby="snapshot-title">
-    <h2 id="snapshot-title">Manual assist — browser snapshot</h2>
-    <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then run the bookmarklet below on that page. It copies a snapshot of what the real visitor sees (status, headers, HTML). Paste it here to run the header, content and privacy checks on that response — no live requests are made from the server.</p>
+    <h2 id="snapshot-title">Manual assist — browser capture</h2>
+    <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then click the HackText capture bookmarklet on that page. It copies a capture of what the real visitor sees: status, headers, HTML and readable cookies. Paste it below and press <strong>Analyse capture</strong> to run the header, content and privacy checks on it. A plain <code>Cookie</code> header works too — paste that instead and it runs a full live scan with those cookies.</p>
 
     <p class="bookmarklet-row">
-        <a id="bookmarklet-link" class="bookmarklet" href="<?= e($bookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText snapshot</a>
-        <span class="hint">Drag this button into your bookmarks bar, then click that bookmark while you are on the page you want to snapshot.</span>
+        <a id="bookmarklet-link" class="bookmarklet" href="<?= e($bookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText capture</a>
+        <span class="hint">Drag this button into your bookmarks bar, then click that bookmark while you are on the page you want to capture.</span>
     </p>
 
     <div class="field">
-        <label for="snapshot-input">Snapshot JSON</label>
-        <textarea id="snapshot-input" class="mono" rows="5" spellcheck="false" placeholder="Paste the snapshot JSON here"></textarea>
-        <small class="hint">The bookmarklet puts the JSON on your clipboard — paste it into this box.</small>
+        <label for="snapshot-input">Browser capture or Cookie header</label>
+        <textarea id="snapshot-input" class="mono" rows="5" spellcheck="false" placeholder="Paste the capture JSON or a Cookie header here"></textarea>
+        <small class="hint">The bookmarklet puts the capture JSON on your clipboard — paste it into this box.</small>
     </div>
-    <div><button type="button" id="snapshot-analyse" class="primary">Analyse snapshot</button></div>
+    <div><button type="button" id="snapshot-analyse" class="primary">Analyse capture</button></div>
 </section>
 
 <section id="history" class="history" aria-labelledby="history-title">
