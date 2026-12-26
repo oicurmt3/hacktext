@@ -290,14 +290,28 @@ function check_headers(array $ctx): array
     $findings = [];
     $h = $ctx['headers'];
 
-    // Content-Security-Policy
+    // Content-Security-Policy (HTTP header, with a <meta> tag as a weaker fallback).
     $csp = header_first($h, 'content-security-policy');
+    $cspMeta = false;
     if ($csp === '') {
+        $body = (string) ($ctx['body'] ?? '');
+        if ($body !== '' && preg_match('~<meta\b[^>]*content-security-policy[^>]*>~i', $body)) {
+            $cspMeta = true;
+        }
+    }
+    if ($csp === '' && !$cspMeta) {
         $findings[] = finding(
             'medium',
             'No Content-Security-Policy (CSP)',
             'CSP is your main defence against injected scripts (XSS). Without it, a single injection point can run arbitrary JavaScript.',
             "Add a CSP header, e.g. Content-Security-Policy: default-src 'self'"
+        );
+    } elseif ($csp === '' && $cspMeta) {
+        $findings[] = finding(
+            'low',
+            'CSP is only a <meta> tag (no HTTP header)',
+            'A Content-Security-Policy is present only as a <meta> tag, which is weaker and cannot set frame-ancestors or sandbox.',
+            'Send the CSP as an HTTP header as well as the meta tag.'
         );
     } else {
         $weak = [];
