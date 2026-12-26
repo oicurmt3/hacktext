@@ -1379,7 +1379,26 @@ function third_party_resource_hosts(): array
         'code.jquery.com', 'use.fontawesome.com',
         'stackpath.bootstrapcdn.com', 'maxcdn.bootstrapcdn.com',
         'maps.googleapis.com', 'maps.gstatic.com', 'awswaf.com',
+        'translate.google.com', 'translate.googleapis.com',
     ];
+}
+
+function check_google_translate(array $ctx): array
+{
+    $findings = [];
+    $body = strtolower((string) $ctx['body']);
+    $found = str_contains($body, 'translate.google.com')
+        || str_contains($body, 'translate.googleapis.com')
+        || str_contains($body, 'google.translate.translateelement');
+    if ($found) {
+        $findings[] = finding(
+            'low',
+            'Google Translate widget detected',
+            'The page loads Google Translate, which receives the page content and visitor data from Google\'s servers.',
+            'Load Google Translate only after the user asks for it, or use a self-hosted translation approach.'
+        );
+    }
+    return $findings;
 }
 
 function check_third_party_resources(array $ctx): array
@@ -1896,6 +1915,17 @@ function check_cms(array $ctx): array
         if ($res['status'] === 200 || $res['status'] === 405) {
             $findings[] = finding('low', 'XML-RPC endpoint exposed', 'The WordPress XML-RPC endpoint (xmlrpc.php) is reachable, a common brute-force and DDoS amplification vector.', 'Disable XML-RPC unless it is genuinely needed.');
         }
+
+        // WordPress REST API user enumeration.
+        $users = http_fetch($origin . '/wp-json/wp/v2/users', ['max_bytes' => 65536]);
+        if ($users['status'] === 200 && preg_match('~^\s*\[~', $users['body'])) {
+            $findings[] = finding(
+                'medium',
+                'WordPress REST API exposes a user list',
+                'GET /wp-json/wp/v2/users returns JSON, which can reveal author accounts for enumeration.',
+                'Restrict /wp-json/wp/v2/users or require authentication (e.g. via a plugin or server rule).'
+            );
+        }
     }
 
     return $findings;
@@ -2036,7 +2066,7 @@ function run_scan(string $rawUrl, array $opts = []): array
         check_login_security($ctx),
         check_file_upload($ctx),
     )];
-    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx))];
+    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx), check_google_translate($ctx))];
     $groups['files'] = ['title' => 'Exposed files & directories', 'findings' => check_files($ctx)];
     $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
     $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];
@@ -2159,7 +2189,7 @@ function run_snapshot_scan(array $snap, array $opts = []): array
     $groups = [];
     $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx))];
     $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cache_control($ctx))];
-    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_sensitive_url_data($ctx))];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_cms($ctx), check_sensitive_url_data($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
         check_forms_https($ctx),
@@ -2174,7 +2204,7 @@ function run_snapshot_scan(array $snap, array $opts = []): array
         check_login_security($ctx),
         check_file_upload($ctx),
     )];
-    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx))];
+    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx), check_google_translate($ctx))];
     $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
     $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];
 

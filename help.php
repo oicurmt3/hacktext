@@ -66,7 +66,7 @@ render_head('How it scans');
         <div class="check"><h3>API keys / secrets in page source</h3><p>Searches the HTML for known key patterns: Google API keys (<code>AIza…</code>), Stripe secrets (<code>sk_live_…</code>), AWS access keys (<code>AKIA…</code>), GitHub tokens (<code>ghp_…</code>) and Slack tokens (<code>xox…</code>).</p></div>
         <div class="check"><h3>Web application firewall</h3><p>Detects common WAF signatures (Cloudflare, Akamai, Sucuri, Incapsula, AWS) in the response headers.</p></div>
         <div class="check"><h3>Verbose error messages</h3><p>Flags internal error text (stack traces, SQL errors) leaked into the page.</p></div>
-        <div class="check"><h3>CMS version / XML-RPC</h3><p>Flags a software version in a <code>generator</code> meta tag and, for WordPress sites, checks whether the <code>xmlrpc.php</code> endpoint is reachable.</p></div>
+        <div class="check"><h3>CMS version / XML-RPC / WordPress REST</h3><p>Flags a software version in a <code>generator</code> meta tag and, for WordPress sites, checks whether the <code>xmlrpc.php</code> endpoint is reachable and whether <code>/wp-json/wp/v2/users</code> exposes a user list.</p></div>
         <div class="check"><h3>Sensitive data in URLs</h3><p>Flags sensitive query parameter names (<code>token</code>, <code>api_key</code>, <code>password</code>, <code>secret</code>, …) in the scanned URL and in the page's links.</p></div>
     </section>
 
@@ -94,6 +94,7 @@ render_head('How it scans');
         <div class="check"><h3>Third-party resource hosts</h3><p>Flags loading from common CDN/font/map/WAF hosts (Google Fonts, jsDelivr, Google Maps, AWS WAF, etc.).</p></div>
         <div class="check"><h3>Tracking scripts</h3><p>Flags scripts whose filename suggests tracking (<code>track.js</code>, <code>analytics.js</code>, <code>pixel.js</code>, …).</p></div>
         <div class="check"><h3>Consent management platform</h3><p>Detects consent platforms (OneTrust, Cookiebot, …) and flags trackers loaded without one.</p></div>
+        <div class="check"><h3>Google Translate widget</h3><p>Detects the Google Translate widget (<code>translate.google.com</code> / <code>translate.googleapis.com</code>), which sends page content to Google.</p></div>
     </section>
 
     <section>
