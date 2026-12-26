@@ -8,6 +8,11 @@ require __DIR__ . '/inc/deepseek.php';
 require_admin();
 
 $aiAvailable = deepseek_available();
+
+$bookmarklet = <<<'JS'
+javascript:(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const s=JSON.stringify({url:location.href,final_url:r.url,status:r.status,headers:h,body:await r.text()});try{await navigator.clipboard.writeText(s);alert('HackText snapshot copied ('+s.length+' chars). Paste it into HackText -> Manual assist -> Analyse snapshot.')}catch(x){prompt('Copy this snapshot JSON:',s)}}catch(e){alert('HackText snapshot failed: '+e)}})()
+JS;
+
 render_head('Scanner');
 ?>
 <section class="intro">
@@ -59,6 +64,23 @@ render_head('Scanner');
 
         <button type="submit" id="scan-button" class="primary">Scan</button>
     </form>
+</section>
+
+<section class="scanner" aria-labelledby="snapshot-title">
+    <h2 id="snapshot-title">Manual assist — browser snapshot</h2>
+    <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then run the bookmarklet below on that page. It copies a snapshot of what the real visitor sees (status, headers, HTML). Paste it here to run the header, content and privacy checks on that response — no live requests are made from the server.</p>
+
+    <details class="field">
+        <summary>Bookmarklet code (copy it, then make a bookmark)</summary>
+        <label for="bookmarklet-code">Bookmarklet</label>
+        <textarea id="bookmarklet-code" rows="4" readonly spellcheck="false"><?= e($bookmarklet) ?></textarea>
+        <button type="button" id="copy-bookmarklet" class="secondary">Copy bookmarklet code</button>
+        <small class="hint">Create a browser bookmark and put this code in its URL, then click it while on the site you are testing. (Typing <code>javascript:</code> in the address bar is often stripped by browsers.)</small>
+    </details>
+
+    <label for="snapshot-input">Snapshot JSON</label>
+    <textarea id="snapshot-input" rows="4" spellcheck="false" placeholder='{"url":"https://example.com/","status":200,"headers":{...},"body":"..."}'></textarea>
+    <button type="button" id="snapshot-analyse" class="primary">Analyse snapshot</button>
 </section>
 
 <section id="results" class="results" hidden aria-live="polite">

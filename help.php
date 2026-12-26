@@ -23,6 +23,9 @@ render_head('How it scans');
         site (DevTools → Network → the page request), e.g. after solving a challenge by hand.
         They are sent only to the scanned host. Note that Cloudflare's <code>cf_clearance</code>
         is tied to your IP and browser, so it may not validate from the scanner's server.
+        <em>Manual assist</em> also offers a bookmarklet that snapshots a page from your own
+        browser (status, headers, HTML); paste the snapshot to run the header, content and
+        privacy checks on the browser-visible response.
     </p>
 
     <section>

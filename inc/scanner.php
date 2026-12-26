@@ -1991,3 +1991,114 @@ function run_scan(string $rawUrl, array $opts = []): array
         ],
     ];
 }
+
+/**
+ * Analyse a browser snapshot (status, headers and HTML captured by the
+ * manual-assist bookmarklet). Only checks that need no extra network requests
+ * are run: header, content and privacy checks.
+ */
+function run_snapshot_scan(array $snap): array
+{
+    $started = microtime(true);
+
+    $url = normalize_url((string) ($snap['url'] ?? ''));
+    if ($url === '') {
+        return scan_error('The snapshot has no valid URL.');
+    }
+    $finalUrl = normalize_url((string) ($snap['final_url'] ?? $url));
+    if ($finalUrl === '') {
+        $finalUrl = $url;
+    }
+    $status = (int) ($snap['status'] ?? 0);
+    $body = is_string($snap['body'] ?? null) ? $snap['body'] : '';
+    if (strlen($body) > 2000000) {
+        return scan_error('The snapshot is too large (max 2 MB).');
+    }
+
+    $headers = [];
+    $rawHeaders = is_array($snap['headers'] ?? null) ? $snap['headers'] : [];
+    foreach ($rawHeaders as $name => $value) {
+        $name = strtolower(trim((string) $name));
+        if ($name === '' || $name === 'set-cookie') {
+            continue;
+        }
+        if (is_array($value)) {
+            foreach ($value as $v) {
+                $headers[$name][] = trim((string) $v);
+            }
+        } elseif (is_scalar($value)) {
+            $headers[$name][] = trim((string) $value);
+        }
+    }
+
+    $host = strtolower((string) parse_url($finalUrl, PHP_URL_HOST));
+    $ctx = [
+        'url' => $url,
+        'final_url' => $finalUrl,
+        'scheme' => strtolower((string) parse_url($finalUrl, PHP_URL_SCHEME)),
+        'host' => $host,
+        'status' => $status,
+        'headers' => $headers,
+        'body' => $body,
+        'cert' => null,
+        'errno' => 0,
+        'error' => '',
+        'private' => false,
+        'ips' => [],
+        'external_hosts' => [],
+    ];
+
+    $groups = [];
+    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cache_control($ctx))];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_sensitive_url_data($ctx))];
+    $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
+        check_mixed_content($ctx),
+        check_forms_https($ctx),
+        check_sri($ctx),
+        check_privacy_policy($ctx),
+        check_canvas_fingerprinting($ctx),
+        check_admin_entry($ctx),
+        check_inline_csp($ctx),
+        check_form_csrf($ctx),
+        check_beta_cdn($ctx),
+        check_javascript_urls($ctx),
+        check_login_security($ctx),
+        check_file_upload($ctx),
+    )];
+    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx))];
+
+    $counts = ['high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0, 'ok' => 0];
+    foreach ($groups as $group) {
+        foreach ($group['findings'] as $f) {
+            $severity = (string) $f['severity'];
+            if (isset($counts[$severity])) {
+                $counts[$severity]++;
+            }
+        }
+    }
+    $score = 100 - ($counts['high'] * 15 + $counts['medium'] * 8 + $counts['low'] * 3 + $counts['info'] * 1);
+    $score = max(0, min(100, $score));
+
+    return [
+        'ok' => true,
+        'snapshot' => true,
+        'target' => [
+            'url' => $url,
+            'final_url' => $finalUrl,
+            'scheme' => $ctx['scheme'],
+            'host' => $host,
+            'status' => $status,
+            'private' => false,
+            'ips' => [],
+        ],
+        'score' => $score,
+        'grade' => score_grade($score),
+        'counts' => $counts,
+        'groups' => array_values($groups),
+        'ai' => ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''],
+        'meta' => [
+            'duration' => round(microtime(true) - $started, 2),
+            'note' => 'Browser snapshot (captured in your browser). Only the header, content and privacy checks run — TLS, cookies, DNS, files, ports, probes and AI are not included.',
+        ],
+    ];
+}

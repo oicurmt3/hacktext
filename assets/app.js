@@ -384,5 +384,44 @@
         }
     });
 
+    /* ---------------- manual assist: browser snapshot ---------------- */
+
+    const snapshotButton = document.getElementById('snapshot-analyse');
+    const snapshotInput = document.getElementById('snapshot-input');
+    if (snapshotButton && snapshotInput) {
+        snapshotButton.addEventListener('click', async function () {
+            const text = snapshotInput.value.trim();
+            if (!text) return;
+            const timer = progressCycle();
+            results.hidden = false;
+            progress.hidden = false;
+            clearReport();
+            results.scrollIntoView({ behavior: 'smooth' });
+            try {
+                const resp = await fetch('snapshot.php', { method: 'POST', body: new URLSearchParams({ snapshot: text }) });
+                if (resp.status === 401) { window.location.href = 'login.php'; return; }
+                const data = await resp.json().catch(function () { return null; });
+                if (!data) showError('The scanner returned an unreadable response.');
+                else render(data);
+            } catch (err) {
+                showError('Could not reach the scanner: ' + err.message);
+            } finally {
+                clearInterval(timer);
+                progress.hidden = true;
+            }
+        });
+    }
+
+    const bookmarkletCode = document.getElementById('bookmarklet-code');
+    const copyBookmarklet = document.getElementById('copy-bookmarklet');
+    if (bookmarkletCode && copyBookmarklet) {
+        copyBookmarklet.addEventListener('click', async function () {
+            const ok = await copyText(bookmarkletCode.value || '');
+            const original = copyBookmarklet.textContent;
+            copyBookmarklet.textContent = ok ? 'Copied ✓' : 'Copy failed';
+            setTimeout(function () { copyBookmarklet.textContent = original; }, 1500);
+        });
+    }
+
     loadHistory();
 })();
