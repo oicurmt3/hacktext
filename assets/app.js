@@ -412,17 +412,6 @@
         });
     }
 
-    const bookmarkletCode = document.getElementById('bookmarklet-code');
-    const copyBookmarklet = document.getElementById('copy-bookmarklet');
-    if (bookmarkletCode && copyBookmarklet) {
-        copyBookmarklet.addEventListener('click', async function () {
-            const ok = await copyText(bookmarkletCode.value || '');
-            const original = copyBookmarklet.textContent;
-            copyBookmarklet.textContent = ok ? 'Copied ✓' : 'Copy failed';
-            setTimeout(function () { copyBookmarklet.textContent = original; }, 1500);
-        });
-    }
-
     document.querySelectorAll('a.bookmarklet').forEach(function (link) {
         link.addEventListener('dragstart', function (event) {
             if (!event.dataTransfer) return;

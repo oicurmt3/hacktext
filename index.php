@@ -84,14 +84,6 @@ render_head('Scanner');
         <span class="hint">Drag this button into your bookmarks bar, then click that bookmark while you are on the page you want to snapshot.</span>
     </p>
 
-    <details class="field">
-        <summary>Bookmarklet code (copy fallback)</summary>
-        <label for="bookmarklet-code">Bookmarklet</label>
-        <textarea id="bookmarklet-code" class="mono" rows="4" readonly spellcheck="false"><?= e($bookmarklet) ?></textarea>
-        <div><button type="button" id="copy-bookmarklet" class="secondary">Copy bookmarklet code</button></div>
-        <small class="hint">Or copy the code and paste it as the URL of a new bookmark. (Typing <code>javascript:</code> in the address bar is often stripped by browsers.)</small>
-    </details>
-
     <div class="field">
         <label for="snapshot-input">Snapshot JSON</label>
         <textarea id="snapshot-input" class="mono" rows="5" spellcheck="false" placeholder="Paste the snapshot JSON here"></textarea>
