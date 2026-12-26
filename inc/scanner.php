@@ -1823,6 +1823,38 @@ function check_cache_control(array $ctx): array
     return $findings;
 }
 
+function check_sensitive_url_data(array $ctx): array
+{
+    $findings = [];
+    $names = 'token|access_token|api_key|apikey|password|passwd|secret|signature|jwt|credential|sessid|session_id|private_key';
+
+    // The scanned URL itself.
+    $query = (string) parse_url($ctx['final_url'], PHP_URL_QUERY);
+    if ($query !== '' && preg_match('~[?&](' . $names . ')=~i', '?' . $query)) {
+        $findings[] = finding('low', 'Sensitive data in URL query string', 'The scanned URL carries a sensitive parameter name in its query string, which leaks via Referer headers, logs and browser history.', 'Move tokens, keys and secrets out of the URL (use POST bodies or headers).');
+    }
+
+    // Links in the page.
+    $doc = html_doc((string) $ctx['body']);
+    if ($doc !== null) {
+        $found = [];
+        foreach ($doc->getElementsByTagName('a') as $a) {
+            $href = (string) $a->getAttribute('href');
+            if (preg_match('~[?&](' . $names . ')=~i', $href)) {
+                $found[] = $href;
+                if (count($found) >= 2) {
+                    break;
+                }
+            }
+        }
+        if ($found !== []) {
+            $findings[] = finding('low', 'Sensitive data in page URLs', 'Links in the page carry sensitive query parameters: ' . implode(', ', array_slice($found, 0, 2)) . '.', 'Move tokens, keys and secrets out of URLs.');
+        }
+    }
+
+    return $findings;
+}
+
 /* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
@@ -1881,7 +1913,7 @@ function run_scan(string $rawUrl, array $opts = []): array
     $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx), check_response_stability($ctx))];
     $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx), check_cache_control($ctx))];
     $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(check_cookies($ctx), check_session_without_login($ctx))];
-    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_cms($ctx))];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_cms($ctx), check_sensitive_url_data($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
         check_forms_https($ctx),

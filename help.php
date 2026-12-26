@@ -51,6 +51,7 @@ render_head('How it scans');
         <div class="check"><h3>Web application firewall</h3><p>Detects common WAF signatures (Cloudflare, Akamai, Sucuri, Incapsula, AWS) in the response headers.</p></div>
         <div class="check"><h3>Verbose error messages</h3><p>Flags internal error text (stack traces, SQL errors) leaked into the page.</p></div>
         <div class="check"><h3>CMS version / XML-RPC</h3><p>Flags a software version in a <code>generator</code> meta tag and, for WordPress sites, checks whether the <code>xmlrpc.php</code> endpoint is reachable.</p></div>
+        <div class="check"><h3>Sensitive data in URLs</h3><p>Flags sensitive query parameter names (<code>token</code>, <code>api_key</code>, <code>password</code>, <code>secret</code>, …) in the scanned URL and in the page's links.</p></div>
     </section>
 
     <section>
