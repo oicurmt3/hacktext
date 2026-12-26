@@ -2150,7 +2150,7 @@ function run_snapshot_scan(array $snap): array
     ];
 
     $groups = [];
-    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cache_control($ctx))];
+    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_hsts($ctx), check_headers($ctx), check_cache_control($ctx))];
     $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_sensitive_url_data($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
