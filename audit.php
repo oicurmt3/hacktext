@@ -8,80 +8,85 @@ render_head('Security checklist');
 <section class="help">
     <h1>Security checklist — what the scan covers vs. what needs review</h1>
     <p>
-        Security has three layers: <strong>application</strong> (code), <strong>hosting/infrastructure</strong> (server, database, network), and <strong>privacy</strong> (how personal data is handled). HackText is a <em>black-box scanner</em> — it can only see what a site sends over the wire. Controls that live in source code, server config, or process cannot be seen from outside and are marked <em>Review</em>.
+        HackText is a <em>black-box scanner</em>: it only sees what a site sends over the wire. Controls that live in source code, server config, or process cannot be seen from outside and are marked <em>Review</em>.
     </p>
     <p class="legend">
-        <span class="badge sev-ok">Scanned</span> HackText checks this automatically ·
-        <span class="badge sev-medium">Partial</span> only part is detectable (often just the failure mode) ·
-        <span class="badge sev-info">Review</span> needs a manual code / config / process review
+        <span class="badge sev-ok">Scanned</span> checked automatically ·
+        <span class="badge sev-medium">Partial</span> only part is detectable ·
+        <span class="badge sev-info">Review</span> needs manual code/config/process review
+        &nbsp;·&nbsp; priority: 🔴 critical &nbsp; 🟠 high &nbsp; 🟡 medium
     </p>
 
     <section>
-        <h2>1. Application security</h2>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> SQL injection prevention</h3><p>Probes each query parameter with a single quote and flags SQL errors. Cannot confirm prepared statements are used everywhere.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Cross-site scripting (XSS) protection</h3><p>Injects an inert marker and flags unescaped reflection. Cannot confirm context-aware output encoding.</p></div>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> Cross-site request forgery (CSRF) protection</h3><p>Checks POST forms for a hidden CSRF/token/nonce field.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Server-side input validation</h3><p>Validation rules run on the server; they are not visible from outside.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Authentication security</h3><p>Detects a login form and whether a CAPTCHA is referenced. Cannot verify password verification or lockout behaviour.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Multi-factor authentication (MFA)</h3><p>Not detectable externally. (A CAPTCHA is not MFA.)</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Role-based access control (RBAC)</h3><p>Server-side; not visible externally.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Object-level authorisation (IDOR)</h3><p>Requires authenticated testing of record access.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Secure session management</h3><p>Checks cookie flags and a session issued without login. Cannot detect session-ID regeneration or timeout.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Password security (hashing)</h3><p>The hashing algorithm (Argon2/bcrypt) is server-side only.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Secure password recovery</h3><p>Token mechanism is server-side only.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Brute-force protection</h3><p>Detects a login form and CAPTCHA hint. Cannot confirm rate limiting or lockout thresholds.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Secure file uploads</h3><p>Detects file-upload fields. Cannot verify server-side validation or storage location.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Command injection prevention</h3><p>Not probed (would be invasive); requires code review.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Secure API endpoints</h3><p>Requires authenticated API testing.</p></div>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> Security headers</h3><p>CSP, HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, CORS.</p></div>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> Error handling</h3><p>Flags stack traces, SQL errors and verbose error text leaked into the page.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Secure password/account changes</h3><p>Reauthentication requirements are server-side only.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Business logic protection</h3><p>Requires code review of prices, quantities, permissions, etc.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Secure dependency management</h3><p>Version disclosure gives a hint; dependency scanning (SCA) is internal.</p></div>
+        <h2>1. Authentication and Access Control</h2>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Secure authentication</h3><p>Use of established auth libraries or identity providers is not visible externally.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Password hashing</h3><p>Argon2id/bcrypt hashing is server-side only.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Server-side authorisation</h3><p>Per-operation permission checks are not visible externally.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Least-privilege access</h3><p>The permission model is internal.</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🔴 Secure session management</h3><p>Cookie flags are checked; session-ID randomness and storage are not visible.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🔴 Secure cookies</h3><p>Parses <code>Set-Cookie</code> for Secure, HttpOnly and SameSite.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Session invalidation</h3><p>Logout and timeout handling are server-side.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Multifactor authentication</h3><p>Not detectable externally (a CAPTCHA is not MFA).</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🟠 Brute-force protection</h3><p>Detects a login form and CAPTCHA hint; cannot confirm throttling or lockout.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Secure account recovery</h3><p>Recovery-token mechanism is server-side only.</p></div>
     </section>
 
     <section>
-        <h2>2. Hosting and server security</h2>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> HTTPS everywhere</h3><p>Checks the HTTP→HTTPS redirect and the HSTS header.</p></div>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> Secure TLS configuration</h3><p>Checks the negotiated TLS version/cipher and probes TLS 1.0/1.1.</p></div>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> Web application firewall (WAF)</h3><p>Detects Cloudflare, Akamai, Sucuri, Incapsula and AWS WAF signatures.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Server firewall</h3><p>Detects open ports; cannot confirm firewall rules or which services are meant to be public.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Hosting account protection</h3><p>cPanel/hosting-account MFA and access are account settings.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Database isolation</h3><p>Server configuration; not visible externally.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Secrets management</h3><p>Flags secrets leaked into the page; cannot confirm vaulting or file placement.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Secure file permissions</h3><p>Filesystem permissions are not visible externally.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Automated backups</h3><p>Hosting/configuration setting.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Backup restoration testing</h3><p>Operational process.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Software and server patching</h3><p>Version disclosure hints at outdated software; cannot confirm the patching cadence.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Malware and intrusion monitoring</h3><p>Server-side process.</p></div>
+        <h2>2. Application and Code Security</h2>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Input validation</h3><p>Server-side type/format/length rules are not visible externally.</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🔴 SQL injection prevention</h3><p>Single-quote error probe catches a vulnerable site; cannot confirm prepared statements are used everywhere.</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🔴 Cross-site scripting prevention</h3><p>Reflected-marker probe catches unescaped output; cannot confirm context-aware encoding.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🔴 CSRF protection</h3><p>Checks POST forms for a hidden CSRF/token/nonce field.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Secure API endpoints</h3><p>Requires authenticated API testing.</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🔴 Secure file uploads</h3><p>Detects file-upload fields; cannot verify server-side validation or storage.</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🔴 Secret management</h3><p>Flags secrets leaked into the page; cannot confirm server-side vaulting.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Command injection prevention</h3><p>Not probed (invasive); requires code review.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Path traversal prevention</h3><p>Not probed; requires targeted testing.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Dependency security</h3><p>Version disclosure gives a hint; dependency scanning (SCA) is internal.</p></div>
     </section>
 
     <section>
-        <h2>3. Privacy and personal information protection</h2>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Data minimisation</h3><p>What is collected is a policy decision, not externally visible.</p></div>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> Privacy policy</h3><p>Detects a privacy-policy link on the page.</p></div>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> Consent management</h3><p>Detects consent platforms and flags trackers loaded without one.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Encryption at rest</h3><p>Database/volume encryption is not visible externally.</p></div>
-        <div class="check"><h3><span class="badge sev-ok">Scanned</span> Encryption in transit</h3><p>TLS/HTTPS is checked (certificate, protocol, cipher).</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Data retention controls</h3><p>Retention and purging are policy/process.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> User data access and deletion</h3><p>Process; not externally visible.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Privacy-conscious analytics</h3><p>Detects trackers and third-party hosts; cannot judge whether collection is necessary.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Third-party data protection</h3><p>Detects third-party hosts; cannot assess their own security.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Privacy breach response</h3><p>Operational/NDB process.</p></div>
+        <h2>3. Browser and Network Security</h2>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🔴 HTTPS everywhere</h3><p>Checks the HTTP→HTTPS redirect and certificate validity.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🔴 HTTP Strict Transport Security</h3><p>Checks the HSTS header (max-age, includeSubDomains, preload).</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🔴 Content Security Policy</h3><p>Checks the CSP header/meta and flags weak directives.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🔴 Clickjacking protection</h3><p>Checks X-Frame-Options and CSP frame-ancestors.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🔴 MIME-type protection</h3><p>Checks X-Content-Type-Options: nosniff.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🟠 Referrer protection</h3><p>Checks the Referrer-Policy header.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🟠 Secure CORS</h3><p>Checks Access-Control-Allow-Origin (wildcard, credentials, origin reflection).</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🟠 Browser permissions</h3><p>Checks the Permissions-Policy header.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🟠 Sensitive cache protection</h3><p>Checks for Cache-Control: no-store on the response.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🟡 Third-party resource integrity</h3><p>Checks external scripts/styles for an integrity attribute.</p></div>
     </section>
 
     <section>
-        <h2>4. Monitoring, auditing and operational security</h2>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Security event logging</h3><p>Server-side.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Audit trails</h3><p>Application-side.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Real-time security alerts</h3><p>Process.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> Rate limiting and bot protection</h3><p>CAPTCHA and WAF are hints; cannot confirm rate limits.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> DDoS protection</h3><p>A WAF/CDN (Cloudflare) implies it; cannot confirm.</p></div>
-        <div class="check"><h3><span class="badge sev-medium">Partial</span> DNS and domain protection</h3><p>Checks SPF/DMARC/CAA; DNSSEC and registrar MFA are not visible.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Secure deployment process</h3><p>Process.</p></div>
-        <div class="check"><h3><span class="badge sev-info">Review</span> Regular security testing</h3><p>This scan is a starting point; periodic pentests and retesting are a process.</p></div>
+        <h2>4. Hosting and Infrastructure Security</h2>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🔴 Secure hosting configuration</h3><p>Detects exposed files and admin interfaces; cannot confirm unused services are disabled.</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🔴 Security patching</h3><p>Version disclosure hints at outdated software; cannot confirm the patching cadence.</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🔴 Database access restrictions</h3><p>An open MySQL port is flagged; cannot confirm firewall rules.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Encrypted backups</h3><p>Hosting/configuration setting.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Hosting account MFA</h3><p>Account-level setting.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🟠 Web application firewall</h3><p>Detects Cloudflare, Akamai, Sucuri, Incapsula and AWS WAF.</p></div>
+        <div class="check"><h3><span class="badge sev-medium">Partial</span> 🟠 DDoS protection</h3><p>A CDN/WAF (Cloudflare) implies it; cannot confirm.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Security monitoring</h3><p>Server-side process.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Secure deployment pipeline</h3><p>Process.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Environment separation</h3><p>Process/configuration.</p></div>
     </section>
 
-    <p class="hint">Remediation guidance for every scanned finding is already included in the report itself, under each item's "Fix" line.</p>
+    <section>
+        <h2>5. Privacy and Personal Data Protection</h2>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Data minimisation</h3><p>What is collected is a policy decision, not externally visible.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Encryption at rest</h3><p>Database/volume encryption is not visible externally.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Privacy by default</h3><p>Default settings are not visible externally.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Data retention controls</h3><p>Retention/purging is a policy/process.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🔴 Secure data deletion</h3><p>Process.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🟠 Privacy transparency</h3><p>Detects a privacy-policy link on the page.</p></div>
+        <div class="check"><h3><span class="badge sev-ok">Scanned</span> 🟠 Consent management</h3><p>Detects consent platforms and flags trackers loaded without one.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 User data controls</h3><p>Access/correct/delete workflows are not externally visible.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Privacy-safe logging</h3><p>Log contents are not externally visible.</p></div>
+        <div class="check"><h3><span class="badge sev-info">Review</span> 🟠 Incident response</h3><p>Operational/NDB process.</p></div>
+    </section>
+
+    <p class="hint">Remediation guidance for every scanned finding is included in the report itself, under each item's "Fix" line.</p>
 </section>
 <?php render_foot(); ?>

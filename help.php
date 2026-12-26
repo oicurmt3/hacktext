@@ -34,6 +34,7 @@ render_head('How it scans');
         <div class="check"><h3>Permissions-Policy</h3><p>Checks whether the browser feature-permission header is present.</p></div>
         <div class="check"><h3>Cross-Origin-Opener/Resource-Policy</h3><p>Notes whether COOP/CORP are set (informational — not required for every site).</p></div>
         <div class="check"><h3>CORS</h3><p>Reads <code>Access-Control-Allow-Origin</code>; flags a wildcard (<code>*</code>), a wildcard combined with credentials, and sends a probe request with a fake <code>Origin</code> to detect origin reflection.</p></div>
+        <div class="check"><h3>Cache-Control</h3><p>Checks whether sensitive responses set <code>Cache-Control: no-store</code> so they are not cached by browsers or proxies.</p></div>
     </section>
 
     <section>
