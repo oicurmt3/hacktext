@@ -19,6 +19,11 @@ render_head('Scanner');
     <h1>Security &amp; privacy scanner</h1>
 </section>
 
+<?php $recentErrors = ht_error_count_since(86400); ?>
+<?php if ($recentErrors > 0): ?>
+    <p class="notice"><a href="errors.php"><?= (int) $recentErrors ?> error<?= $recentErrors === 1 ? '' : 's' ?> recorded in the last 24 hours — view errors &amp; notices</a></p>
+<?php endif; ?>
+
 <section class="scanner" aria-labelledby="scan-form-title">
     <h2 id="scan-form-title" class="visually-hidden">Scan a website</h2>
     <form id="scan-form" class="scan-form" autocomplete="off">

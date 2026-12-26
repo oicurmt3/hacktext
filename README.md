@@ -44,6 +44,14 @@ under **Scan history** - click one to reopen its report, or clear the log.
 History is stored server-side in `data/history.json` (blocked by `data/.htaccess`
 and git-ignored).
 
+## Errors & notices
+
+Failures are tracked server-side in a protected `data/errors.log` (last 500
+entries): failed scans, invalid snapshots, PHP warnings/exceptions and browser
+(JavaScript) errors reported by the page. The scanner page shows a notice when
+errors were recorded in the last 24 hours; the admin **Errors** page (footer
+link) lists them newest-first and can clear the log.
+
 ## The DeepSeek AI analyst
 
 With the AI option on, HackText sends the sanitised page data (headers, cookies,

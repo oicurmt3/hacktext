@@ -312,3 +312,26 @@ button.secondary:hover { background: var(--border); }
 .grade-mini.g-c { background: #b8860b; }
 .grade-mini.g-d { background: #d2691e; }
 .grade-mini.g-f { background: var(--high); }
+
+/* Error log & notices */
+.notice {
+    background: var(--medium-bg);
+    border: 1px solid var(--medium);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    margin: 12px 0 0;
+    font-size: 14px;
+}
+.notice a { color: inherit; font-weight: 600; }
+
+.error-toolbar { display: flex; justify-content: flex-end; margin: 12px 0 0; }
+.error-log { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.error-entry {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    background: var(--surface);
+}
+.error-meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; }
+.error-message { margin: 6px 0 0; overflow-wrap: anywhere; }
+.error-context { display: flex; flex-wrap: wrap; gap: 4px 14px; }

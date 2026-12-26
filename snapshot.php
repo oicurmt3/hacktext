@@ -17,11 +17,23 @@ if (trim($raw) === '') {
 }
 $snap = json_decode($raw, true);
 if (!is_array($snap)) {
+    ht_error_log('snapshot', 'Invalid snapshot JSON was submitted.');
     json_out(['ok' => false, 'error' => 'That snapshot is not valid JSON.']);
 }
 
-$result = run_snapshot_scan($snap);
-if (!empty($result['ok'])) {
+try {
+    $result = run_snapshot_scan($snap);
+} catch (Throwable $e) {
+    ht_error_log('snapshot', get_class($e) . ': ' . $e->getMessage(), [
+        'url' => (string) ($snap['url'] ?? ''),
+        'file' => basename($e->getFile()),
+        'line' => $e->getLine(),
+    ]);
+    json_out(['ok' => false, 'error' => 'The snapshot analysis failed unexpectedly. It has been logged.'], 500);
+}
+if (empty($result['ok'])) {
+    ht_error_log('snapshot', (string) ($result['error'] ?? 'Snapshot failed'), ['url' => (string) ($snap['url'] ?? '')]);
+} else {
     $result['history_id'] = history_save($result);
 }
 json_out($result);

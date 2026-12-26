@@ -7,6 +7,9 @@ declare(strict_types=1);
 
 $GLOBALS['app_config'] = require __DIR__ . '/config.php';
 
+require __DIR__ . '/errors.php';
+ht_install_error_tracking();
+
 date_default_timezone_set((string) ($GLOBALS['app_config']['timezone'] ?? 'Australia/Perth'));
 
 // Admin login. Session files live in the server temp dir, outside the web root.
@@ -214,6 +217,7 @@ function render_foot(): void
             detection probes (no exploit payloads, no data is taken or stored).
             <a href="help.php">How it scans</a> ·
             <a href="audit.php">Security checklist</a> ·
+            <a href="errors.php">Errors</a> ·
             <a href="privacy.php">Privacy policy</a>
         </p>
     </div>

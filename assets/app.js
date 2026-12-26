@@ -1,6 +1,35 @@
 'use strict';
 
 (function () {
+    /* ---------------- error reporting ---------------- */
+
+    const reportedErrors = {};
+    function reportClientError(message, source, line) {
+        try {
+            const key = (message || '') + '|' + (source || '') + '|' + (line || '');
+            if (reportedErrors[key]) return;
+            reportedErrors[key] = true;
+            const body = new URLSearchParams({
+                message: String(message || '').slice(0, 500),
+                source: String(source || '').slice(0, 200),
+                line: String(line || ''),
+            });
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon('client-error.php', body);
+            } else {
+                fetch('client-error.php', { method: 'POST', body: body, keepalive: true }).catch(function () {});
+            }
+        } catch (e) { /* error reporting must never break the page */ }
+    }
+
+    window.addEventListener('error', function (event) {
+        reportClientError(event.message, event.filename, event.lineno);
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+        const reason = event.reason;
+        reportClientError('Unhandled rejection: ' + (reason && reason.message ? reason.message : String(reason)), '', 0);
+    });
+
     const form = document.getElementById('scan-form');
     const button = document.getElementById('scan-button');
     const results = document.getElementById('results');

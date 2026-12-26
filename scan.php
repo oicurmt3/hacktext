@@ -31,8 +31,19 @@ $opts = [
     'cookies' => post_string('cookies', 8192),
 ];
 
-$result = run_scan($url, $opts);
-if (!empty($result['ok'])) {
+try {
+    $result = run_scan($url, $opts);
+} catch (Throwable $e) {
+    ht_error_log('scan', get_class($e) . ': ' . $e->getMessage(), [
+        'url' => $url,
+        'file' => basename($e->getFile()),
+        'line' => $e->getLine(),
+    ]);
+    json_out(['ok' => false, 'error' => 'The scan failed unexpectedly. It has been logged.'], 500);
+}
+if (empty($result['ok'])) {
+    ht_error_log('scan', (string) ($result['error'] ?? 'Scan failed'), ['url' => $url]);
+} else {
     $result['history_id'] = history_save($result);
 }
 json_out($result);
