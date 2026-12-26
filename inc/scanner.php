@@ -1363,6 +1363,7 @@ function third_party_resource_hosts(): array
         'cdn.jsdelivr.net', 'unpkg.com',
         'code.jquery.com', 'use.fontawesome.com',
         'stackpath.bootstrapcdn.com', 'maxcdn.bootstrapcdn.com',
+        'maps.googleapis.com', 'maps.gstatic.com', 'awswaf.com',
     ];
 }
 
@@ -1521,6 +1522,59 @@ function check_tracking_scripts(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * API keys / secrets in page source
+ * ------------------------------------------------------------------ */
+
+function check_exposed_secrets(array $ctx): array
+{
+    $findings = [];
+    $body = (string) $ctx['body'];
+    if ($body === '') {
+        return $findings;
+    }
+
+    $high = [];
+    $medium = [];
+    foreach ([
+        'AWS access key' => '~AKIA[0-9A-Z]{16}~',
+        'Stripe secret key' => '~sk_live_[0-9a-zA-Z]{10,}~',
+        'GitHub token' => '~gh[pousr]_[0-9a-zA-Z]{30,}~',
+        'Slack token' => '~xox[baprs]-[0-9a-zA-Z-]{10,}~',
+    ] as $label => $regex) {
+        if (preg_match($regex, $body)) {
+            $high[] = $label;
+        }
+    }
+    foreach ([
+        'Google API key' => '~AIza[0-9A-Za-z_\-]{30,}~',
+        'Stripe publishable key' => '~pk_live_[0-9a-zA-Z]{10,}~',
+    ] as $label => $regex) {
+        if (preg_match($regex, $body)) {
+            $medium[] = $label;
+        }
+    }
+
+    if ($high !== []) {
+        $findings[] = finding(
+            'high',
+            'Secret exposed in page source',
+            'The page source contains a real secret: ' . implode(', ', $high) . '. These must never reach the browser.',
+            'Revoke/rotate the secret immediately and move it server-side.'
+        );
+    } elseif ($medium !== []) {
+        $findings[] = finding(
+            'medium',
+            'API key exposed in page source',
+            'The page source contains ' . implode(', ', $medium) . ', which can be abused (e.g. quota theft) if unrestricted.',
+            'Restrict the key by HTTP referrer and API, set a quota, and rotate it.'
+        );
+    } else {
+        $findings[] = okf('No API keys or secrets in page source', 'No known API-key or secret patterns were found in the page.');
+    }
+    return $findings;
+}
+
+/* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
 
@@ -1578,7 +1632,7 @@ function run_scan(string $rawUrl, array $opts = []): array
     $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx))];
     $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx))];
     $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(check_cookies($ctx), check_session_without_login($ctx))];
-    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx))];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
         check_mixed_content($ctx),
         check_forms_https($ctx),
