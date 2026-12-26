@@ -44,6 +44,14 @@ under **Scan history** - click one to reopen its report, or clear the log.
 History is stored server-side in `data/history.json` (blocked by `data/.htaccess`
 and git-ignored).
 
+## Site quality
+
+A separate **Site quality** section reports accessibility basics (alt text, labels, lang,
+heading, viewport…), SEO/metadata (title, description, canonical, Open Graph, JSON-LD…) and
+performance (compression, response time, HTML size, render-blocking scripts, image dimensions…).
+It has its own score and is not counted in the security score. Most of it also works for
+browser snapshots.
+
 ## Errors & notices
 
 Failures are tracked server-side in a protected `data/errors.log` (last 500

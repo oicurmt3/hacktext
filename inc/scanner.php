@@ -1436,6 +1436,375 @@ function check_third_party_resources(array $ctx): array
 }
 
 /* ------------------------------------------------------------------ *
+ * Site quality: accessibility, SEO/metadata, performance
+ * ------------------------------------------------------------------ */
+
+/** True when a form control has a reasonable accessible name. */
+function quality_control_has_label(DOMElement $el, DOMDocument $doc): bool
+{
+    if (trim((string) $el->getAttribute('aria-label')) !== '') {
+        return true;
+    }
+    if (trim((string) $el->getAttribute('aria-labelledby')) !== '') {
+        return true;
+    }
+    if (trim((string) $el->getAttribute('title')) !== '') {
+        return true;
+    }
+    $id = (string) $el->getAttribute('id');
+    if ($id !== '') {
+        foreach ($doc->getElementsByTagName('label') as $label) {
+            if ((string) $label->getAttribute('for') === $id) {
+                return true;
+            }
+        }
+    }
+    $parent = $el->parentNode;
+    while ($parent instanceof DOMElement) {
+        if (strtolower($parent->nodeName) === 'label') {
+            return true;
+        }
+        $parent = $parent->parentNode;
+    }
+    return false;
+}
+
+function check_accessibility(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) ($ctx['body'] ?? ''));
+    if ($doc === null) {
+        return $findings;
+    }
+
+    // <html lang>
+    $html = $doc->getElementsByTagName('html')->item(0);
+    $lang = $html ? trim((string) $html->getAttribute('lang')) : '';
+    if ($lang === '') {
+        $findings[] = finding('low', 'Missing lang attribute on <html>', 'Assistive technology may use the wrong pronunciation or language rules without a lang attribute.', 'Add lang="en-AU" (or the page\'s language) to <html>.');
+    } else {
+        $findings[] = okf('Document language is set', 'lang="' . $lang . '"');
+    }
+
+    // viewport meta
+    $viewport = false;
+    foreach ($doc->getElementsByTagName('meta') as $meta) {
+        if (strtolower((string) $meta->getAttribute('name')) === 'viewport') {
+            $viewport = trim((string) $meta->getAttribute('content')) !== '';
+            break;
+        }
+    }
+    if (!$viewport) {
+        $findings[] = finding('low', 'No mobile viewport meta tag', 'Without a viewport meta tag, phones render the page zoomed out at desktop width.', 'Add <meta name="viewport" content="width=device-width, initial-scale=1">.');
+    }
+
+    // images without alt
+    $imgsNoAlt = 0;
+    $imgCount = 0;
+    foreach ($doc->getElementsByTagName('img') as $img) {
+        $imgCount++;
+        if (!$img->hasAttribute('alt')) {
+            $imgsNoAlt++;
+        }
+    }
+    if ($imgsNoAlt > 0) {
+        $findings[] = finding('low', $imgsNoAlt . ' image' . ($imgsNoAlt === 1 ? '' : 's') . ' without alt text', 'Images without an alt attribute are invisible to screen readers.', 'Use alt="" for decorative images, or a short description for meaningful ones.');
+    } elseif ($imgCount > 0) {
+        $findings[] = okf('All images have alt text', $imgCount . ' image(s) have an alt attribute.');
+    }
+
+    // form controls without a label
+    $unlabelled = 0;
+    $controls = 0;
+    foreach (['input', 'select', 'textarea'] as $tag) {
+        foreach ($doc->getElementsByTagName($tag) as $control) {
+            if ($tag === 'input' && in_array(strtolower((string) $control->getAttribute('type')), ['hidden', 'submit', 'button', 'reset', 'image'], true)) {
+                continue;
+            }
+            $controls++;
+            if (!quality_control_has_label($control, $doc)) {
+                $unlabelled++;
+            }
+        }
+    }
+    if ($unlabelled > 0) {
+        $findings[] = finding('low', $unlabelled . ' form field' . ($unlabelled === 1 ? '' : 's') . ' without a label', 'Fields without a <label> (or aria-label) are hard to use with a screen reader.', 'Give each field a <label for="…"> or aria-label.');
+    } elseif ($controls > 0) {
+        $findings[] = okf('All form fields have labels', $controls . ' field(s) labelled.');
+    }
+
+    // links with no accessible name
+    $namelessLinks = 0;
+    foreach ($doc->getElementsByTagName('a') as $a) {
+        if (!$a->hasAttribute('href')) {
+            continue;
+        }
+        $text = trim((string) $a->textContent);
+        $hasAlt = false;
+        foreach ($a->getElementsByTagName('img') as $img) {
+            if (trim((string) $img->getAttribute('alt')) !== '') {
+                $hasAlt = true;
+                break;
+            }
+        }
+        if ($text === '' && !$hasAlt && trim((string) $a->getAttribute('aria-label')) === '' && trim((string) $a->getAttribute('title')) === '') {
+            $namelessLinks++;
+        }
+    }
+    if ($namelessLinks > 0) {
+        $findings[] = finding('low', $namelessLinks . ' link' . ($namelessLinks === 1 ? '' : 's') . ' with no accessible name', 'A link with no text (or aria-label) cannot be understood by screen readers.', 'Add link text or an aria-label.');
+    }
+
+    // iframes without title
+    $iframesNoTitle = 0;
+    foreach ($doc->getElementsByTagName('iframe') as $iframe) {
+        if (trim((string) $iframe->getAttribute('title')) === '') {
+            $iframesNoTitle++;
+        }
+    }
+    if ($iframesNoTitle > 0) {
+        $findings[] = finding('low', $iframesNoTitle . ' <iframe>' . ($iframesNoTitle === 1 ? '' : 's') . ' without a title', 'Frames without a title give screen-reader users no idea what they contain.', 'Add a title attribute describing the frame.');
+    }
+
+    // duplicate ids
+    $ids = [];
+    foreach ($doc->getElementsByTagName('*') as $el) {
+        $id = (string) $el->getAttribute('id');
+        if ($id !== '') {
+            $ids[$id] = ($ids[$id] ?? 0) + 1;
+        }
+    }
+    $dupes = array_keys(array_filter($ids, static fn (int $n): bool => $n > 1));
+    if ($dupes !== []) {
+        $findings[] = finding('low', count($dupes) . ' duplicate id' . (count($dupes) === 1 ? '' : 's'), 'Duplicate ids break label references and DOM lookups. Example: ' . implode(', ', array_slice($dupes, 0, 3)) . '.', 'Make every id unique.');
+    }
+
+    // headings
+    $h1Count = $doc->getElementsByTagName('h1')->length;
+    if ($h1Count === 0) {
+        $findings[] = finding('low', 'No <h1> heading', 'The page has no top-level heading, so its structure is unclear to screen readers.', 'Add one <h1> describing the page.');
+    } elseif ($h1Count > 1) {
+        $findings[] = finding('info', 'Multiple <h1> headings (' . $h1Count . ')', 'Several top-level headings can make the page outline confusing.', 'Prefer a single <h1> and use <h2> for sections.');
+    }
+
+    // positive tabindex
+    $tabPositive = 0;
+    foreach ($doc->getElementsByTagName('*') as $el) {
+        $tab = (string) $el->getAttribute('tabindex');
+        if ($tab !== '' && preg_match('~^\d+$~', $tab) && (int) $tab > 0) {
+            $tabPositive++;
+        }
+    }
+    if ($tabPositive > 0) {
+        $findings[] = finding('low', $tabPositive . ' element' . ($tabPositive === 1 ? '' : 's') . ' with positive tabindex', 'Positive tabindex values override the natural tab order and usually confuse keyboard users.', 'Use tabindex="0" or reorder the DOM instead.');
+    }
+
+    return $findings;
+}
+
+function check_seo(array $ctx): array
+{
+    $findings = [];
+    $doc = html_doc((string) ($ctx['body'] ?? ''));
+    if ($doc === null) {
+        return $findings;
+    }
+
+    $title = '';
+    $titles = $doc->getElementsByTagName('title');
+    if ($titles->length > 0) {
+        $title = trim((string) $titles->item(0)->textContent);
+    }
+    if ($title === '') {
+        $findings[] = finding('low', 'Missing <title>', 'The page has no title; browsers and search results show the URL instead.', 'Add a descriptive <title>.');
+    } else {
+        $len = mb_strlen($title, 'UTF-8');
+        if ($len < 15) {
+            $findings[] = finding('info', 'Page title is short (' . $len . ' chars)', 'A short title wastes space in search results.', 'Aim for roughly 15–60 characters.');
+        } elseif ($len > 60) {
+            $findings[] = finding('info', 'Page title is long (' . $len . ' chars)', 'Long titles get truncated in search results.', 'Keep it under about 60 characters.');
+        } else {
+            $findings[] = okf('Page title length is good', $len . ' characters.');
+        }
+    }
+
+    $description = '';
+    foreach ($doc->getElementsByTagName('meta') as $meta) {
+        if (strtolower((string) $meta->getAttribute('name')) === 'description') {
+            $description = trim((string) $meta->getAttribute('content'));
+            break;
+        }
+    }
+    if ($description === '') {
+        $findings[] = finding('low', 'Missing meta description', 'Search engines may pick an arbitrary snippet when there is no description.', 'Add <meta name="description" content="…">.');
+    } else {
+        $dlen = mb_strlen($description, 'UTF-8');
+        if ($dlen < 50) {
+            $findings[] = finding('info', 'Meta description is short (' . $dlen . ' chars)', 'A short description is less useful in search results.', 'Aim for roughly 50–160 characters.');
+        } elseif ($dlen > 160) {
+            $findings[] = finding('info', 'Meta description is long (' . $dlen . ' chars)', 'Descriptions longer than about 160 characters get truncated.', 'Trim it to about 160 characters.');
+        } else {
+            $findings[] = okf('Meta description length is good', $dlen . ' characters.');
+        }
+    }
+
+    $canonical = false;
+    $icon = false;
+    $hreflang = 0;
+    foreach ($doc->getElementsByTagName('link') as $link) {
+        $rel = strtolower((string) $link->getAttribute('rel'));
+        if (str_contains($rel, 'canonical')) {
+            $canonical = true;
+        }
+        if (str_contains($rel, 'icon')) {
+            $icon = true;
+        }
+        if (str_contains($rel, 'alternate') && trim((string) $link->getAttribute('hreflang')) !== '') {
+            $hreflang++;
+        }
+    }
+    $og = 0;
+    $robots = '';
+    foreach ($doc->getElementsByTagName('meta') as $meta) {
+        $prop = strtolower((string) $meta->getAttribute('property'));
+        $name = strtolower((string) $meta->getAttribute('name'));
+        if (str_starts_with($prop, 'og:') || str_starts_with($name, 'twitter:')) {
+            $og++;
+        }
+        if ($name === 'robots') {
+            $robots .= ' ' . (string) $meta->getAttribute('content');
+        }
+    }
+    if (!$canonical) {
+        $findings[] = finding('info', 'No canonical link', 'Without <link rel="canonical">, search engines may treat duplicate URLs as separate pages.', 'Add a canonical link to the preferred URL.');
+    }
+    if ($og === 0) {
+        $findings[] = finding('info', 'No Open Graph / Twitter card tags', 'Shared links will not get a rich preview card.', 'Add og:title, og:description, og:image (and twitter:card).');
+    }
+    if (!$icon) {
+        $findings[] = finding('info', 'No favicon link', 'Browsers will request /favicon.ico anyway — but it may 404.', 'Add <link rel="icon" href="…">.');
+    }
+    if (stripos($robots, 'noindex') !== false) {
+        $findings[] = finding('info', 'Page is marked noindex', 'Search engines are told not to index this page (robots meta:' . $robots . ').', 'Remove the noindex unless it is intended.');
+    }
+
+    $jsonLd = 0;
+    foreach ($doc->getElementsByTagName('script') as $script) {
+        if (strtolower(trim((string) $script->getAttribute('type'))) === 'application/ld+json') {
+            $jsonLd++;
+        }
+    }
+    if ($jsonLd === 0) {
+        $findings[] = finding('info', 'No structured data (JSON-LD)', 'The page has no schema.org JSON-LD block, so rich results are less likely.', 'Add JSON-LD structured data for the page type.');
+    } else {
+        $findings[] = okf('Structured data present', $jsonLd . ' JSON-LD block(s) found.');
+    }
+    if ($hreflang > 0) {
+        $findings[] = okf('hreflang alternates present', $hreflang . ' alternate language link(s) found.');
+    }
+
+    return $findings;
+}
+
+function check_performance(array $ctx): array
+{
+    $findings = [];
+    $h = is_array($ctx['headers'] ?? null) ? $ctx['headers'] : [];
+    $body = (string) ($ctx['body'] ?? '');
+
+    $enc = strtolower(header_first($h, 'content-encoding'));
+    if ($enc !== '' && preg_match('~gzip|br|deflate~', $enc)) {
+        $findings[] = okf('Response is compressed', 'Content-Encoding: ' . $enc);
+    } elseif ($body !== '') {
+        $findings[] = finding('low', 'Response is not compressed', 'The HTML response is sent without gzip/brotli compression, so it takes longer to download.', 'Enable gzip or brotli compression on the server/CDN.');
+    }
+
+    if (isset($ctx['time']) && is_numeric($ctx['time'])) {
+        $time = (float) $ctx['time'];
+        if ($time > 3.0) {
+            $findings[] = finding('low', 'Slow response (' . round($time, 1) . ' s)', 'The main HTML response took more than 3 seconds.', 'Check hosting, caching and server response time (TTFB).');
+        } else {
+            $findings[] = okf('Response time ' . round($time, 2) . ' s', 'The main HTML response arrived in ' . round($time, 2) . ' s.');
+        }
+    }
+
+    if ($body !== '') {
+        $kb = strlen($body) / 1024;
+        if ($kb > 500) {
+            $findings[] = finding('low', 'Large HTML document (' . round($kb) . ' KB)', 'The HTML alone is over 500 KB, which slows rendering on slow connections.', 'Trim the markup (menus, inline scripts/styles, comments).');
+        } elseif ($kb > 150) {
+            $findings[] = finding('info', 'HTML document is ' . round($kb) . ' KB', 'A large HTML document is slower to download and parse.', 'Consider trimming the markup.');
+        } else {
+            $findings[] = okf('HTML document size ' . round($kb, 1) . ' KB', 'The main HTML response is a reasonable size.');
+        }
+    }
+
+    $doc = html_doc($body);
+    if ($doc !== null) {
+        $blocking = 0;
+        $head = $doc->getElementsByTagName('head')->item(0);
+        if ($head instanceof DOMElement) {
+            foreach ($head->getElementsByTagName('script') as $script) {
+                if (!$script->hasAttribute('src')) {
+                    continue;
+                }
+                if ($script->hasAttribute('defer') || $script->hasAttribute('async')) {
+                    continue;
+                }
+                if (strtolower((string) $script->getAttribute('type')) === 'module') {
+                    continue;
+                }
+                $blocking++;
+            }
+        }
+        if ($blocking > 0) {
+            $findings[] = finding('low', $blocking . ' render-blocking script' . ($blocking === 1 ? '' : 's') . ' in <head>', 'Scripts in <head> without defer or async block the browser from painting the page.', 'Add defer (or async) to non-critical scripts.');
+        } else {
+            $findings[] = okf('No render-blocking scripts in <head>', 'Every script in <head> has defer/async or is a module.');
+        }
+
+        $noDims = 0;
+        foreach ($doc->getElementsByTagName('img') as $img) {
+            if (!$img->hasAttribute('width') || !$img->hasAttribute('height')) {
+                $noDims++;
+            }
+        }
+        if ($noDims > 0) {
+            $findings[] = finding('info', $noDims . ' image' . ($noDims === 1 ? '' : 's') . ' without width/height', 'Images without width and height can cause layout shift (CLS).', 'Set width and height attributes so the browser reserves space.');
+        }
+    }
+
+    if (isset($ctx['redirects']) && (int) $ctx['redirects'] > 1) {
+        $findings[] = finding('info', 'Redirect chain of ' . (int) $ctx['redirects'] . ' hops', 'Each redirect adds latency before the page loads.', 'Point links directly at the final URL.');
+    }
+
+    return $findings;
+}
+
+/** Build the separately-scored site-quality report (not part of the security score). */
+function quality_report(array $ctx): array
+{
+    $groups = [];
+    $groups['accessibility'] = ['title' => 'Accessibility', 'findings' => check_accessibility($ctx)];
+    $groups['seo'] = ['title' => 'SEO & metadata', 'findings' => check_seo($ctx)];
+    $groups['performance'] = ['title' => 'Performance', 'findings' => check_performance($ctx)];
+
+    $counts = ['high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0, 'ok' => 0];
+    foreach ($groups as $group) {
+        foreach ($group['findings'] as $f) {
+            $severity = (string) $f['severity'];
+            if (isset($counts[$severity])) {
+                $counts[$severity]++;
+            }
+        }
+    }
+    $score = 100 - ($counts['high'] * 15 + $counts['medium'] * 8 + $counts['low'] * 3 + $counts['info'] * 1);
+    $score = max(0, min(100, $score));
+
+    return ['score' => $score, 'grade' => score_grade($score), 'counts' => $counts, 'groups' => array_values($groups)];
+}
+
+/* ------------------------------------------------------------------ *
  * Contact form hardening (CSRF, exposed email)
  * ------------------------------------------------------------------ */
 
@@ -2052,6 +2421,8 @@ function run_scan(string $rawUrl, array $opts = []): array
         'private' => $hc['private'],
         'ips' => $hc['ips'],
         'external_hosts' => [],
+        'time' => $primary['time'] ?? null,
+        'redirects' => $primary['redirects'] ?? 0,
     ];
 
     $groups = [];
@@ -2099,6 +2470,8 @@ function run_scan(string $rawUrl, array $opts = []): array
     $score = 100 - ($counts['high'] * 15 + $counts['medium'] * 8 + $counts['low'] * 3 + $counts['info'] * 1);
     $score = max(0, min(100, $score));
 
+    $quality = quality_report($ctx);
+
     $ai = ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''];
     if (!empty($opts['ai'])) {
         $ctx['external_hosts'] = html_extract($ctx)['external_hosts'] ?? [];
@@ -2120,6 +2493,7 @@ function run_scan(string $rawUrl, array $opts = []): array
         'grade' => score_grade($score),
         'counts' => $counts,
         'groups' => array_values($groups),
+        'quality' => $quality,
         'ai' => $ai,
         'blocked' => $blocked,
         'meta' => [
@@ -2233,6 +2607,8 @@ function run_snapshot_scan(array $snap, array $opts = []): array
     $score = 100 - ($counts['high'] * 15 + $counts['medium'] * 8 + $counts['low'] * 3 + $counts['info'] * 1);
     $score = max(0, min(100, $score));
 
+    $quality = quality_report($ctx);
+
     $ai = ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''];
     if (!empty($opts['ai'])) {
         $ctx['external_hosts'] = html_extract($ctx)['external_hosts'] ?? [];
@@ -2255,6 +2631,7 @@ function run_snapshot_scan(array $snap, array $opts = []): array
         'grade' => score_grade($score),
         'counts' => $counts,
         'groups' => array_values($groups),
+        'quality' => $quality,
         'ai' => $ai,
         'blocked' => $blocked,
         'meta' => [

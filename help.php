@@ -120,5 +120,12 @@ render_head('How it scans');
         <div class="check"><h3>Reflected input (possible XSS)</h3><p>Injects an inert random marker into each query parameter and checks whether the page echoes it back unescaped.</p></div>
         <div class="check"><h3>SQL injection (error-based)</h3><p>Appends a single quote to each query parameter and looks for SQL error signatures in the response. No destructive payloads are ever used.</p></div>
     </section>
+
+    <section>
+        <h2>Site quality (not counted in the security score)</h2>
+        <div class="check"><h3>Accessibility</h3><p>Images without alt text, form fields without a label, links with no accessible name, iframes without a title, missing <code>html lang</code> or viewport meta, duplicate ids, missing <code>h1</code>, positive tabindex.</p></div>
+        <div class="check"><h3>SEO &amp; metadata</h3><p>Title and meta-description presence/length, canonical link, Open Graph/Twitter tags, favicon, robots noindex, JSON-LD structured data, hreflang alternates.</p></div>
+        <div class="check"><h3>Performance</h3><p>Response compression (<code>Content-Encoding</code>), response time, HTML size, render-blocking scripts in <code>&lt;head&gt;</code>, images without width/height, redirect hops.</p></div>
+    </section>
 </section>
 <?php render_foot(); ?>

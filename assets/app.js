@@ -120,21 +120,36 @@
         return li;
     }
 
+    function renderGroup(group) {
+        const section = el('section', 'group');
+        const h = el('h3');
+        h.append(document.createTextNode(group.title));
+        const issueCount = group.findings.filter(function (f) { return f.severity !== 'ok'; }).length;
+        h.append(el('span', 'group-count', issueCount + ' issue' + (issueCount === 1 ? '' : 's')));
+        section.append(h);
+        const ul = el('ul', 'findings');
+        group.findings.forEach(function (f) { ul.append(renderFinding(f)); });
+        section.append(ul);
+        return section;
+    }
+
     function renderGroups(groups) {
         const wrap = el('div', null);
         wrap.append(el('h2', null, 'Findings'));
-        groups.forEach(function (group) {
-            const section = el('section', 'group');
-            const h = el('h3');
-            h.append(document.createTextNode(group.title));
-            const issueCount = group.findings.filter(function (f) { return f.severity !== 'ok'; }).length;
-            h.append(el('span', 'group-count', issueCount + ' issue' + (issueCount === 1 ? '' : 's')));
-            section.append(h);
-            const ul = el('ul', 'findings');
-            group.findings.forEach(function (f) { ul.append(renderFinding(f)); });
-            section.append(ul);
-            wrap.append(section);
+        groups.forEach(function (group) { wrap.append(renderGroup(group)); });
+        return wrap;
+    }
+
+    function renderQuality(quality) {
+        const wrap = el('div', 'quality');
+        wrap.append(el('h2', null, 'Site quality'));
+        wrap.append(el('p', 'hint', 'Accessibility, SEO/metadata and performance checks — scored separately and not counted in the security score.'));
+        const counts = [];
+        ['high', 'medium', 'low', 'info', 'ok'].forEach(function (s) {
+            if (quality.counts && quality.counts[s]) counts.push((SEV_LABEL[s] || s) + ': ' + quality.counts[s]);
         });
+        wrap.append(el('p', 'quality-score', 'Quality score ' + quality.score + ' / 100 (grade ' + quality.grade + ')' + (counts.length ? ' · ' + counts.join(' · ') : '')));
+        (quality.groups || []).forEach(function (group) { wrap.append(renderGroup(group)); });
         return wrap;
     }
 
@@ -217,6 +232,7 @@
         report.append(renderScore(data));
         report.append(renderTarget(data));
         report.append(renderGroups(data.groups));
+        if (data.quality) report.append(renderQuality(data.quality));
         if (data.ai && data.ai.enabled) report.append(renderAi(data.ai, data.groups));
     }
 
@@ -277,6 +293,19 @@
             });
             L.push('');
         });
+
+        if (data.quality) {
+            L.push('[Site quality] (' + data.quality.score + '/100, grade ' + data.quality.grade + ' — not counted in the security score)');
+            data.quality.groups.forEach(function (g) {
+                L.push('[' + g.title + ']');
+                g.findings.forEach(function (f) {
+                    L.push('- [' + f.severity.toUpperCase() + '] ' + f.title);
+                    if (f.detail) L.push('    ' + f.detail);
+                    if (f.fix) L.push('    Fix: ' + f.fix);
+                });
+                L.push('');
+            });
+        }
 
         const ai = data.ai;
         if (ai && ai.enabled && ai.ok) {
