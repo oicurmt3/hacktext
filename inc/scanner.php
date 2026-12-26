@@ -120,6 +120,13 @@ function check_https(array $ctx): array
         && strtolower((string) parse_url($location, PHP_URL_SCHEME)) === 'https';
     if ($redirectsToHttps) {
         $findings[] = okf('HTTP redirects to HTTPS', 'Plain http:// requests are redirected to the secure site.');
+    } elseif ($httpProbe['status'] === 0 || $httpProbe['status'] >= 400) {
+        $findings[] = finding(
+            'info',
+            'HTTP is unavailable (no plaintext content)',
+            'The http:// request returned ' . ($httpProbe['status'] ? 'HTTP ' . $httpProbe['status'] : 'an error') . ', so the site does not serve content over plain HTTP (though it also does not redirect).',
+            'Optionally add an http:// to https:// redirect for cleanliness.'
+        );
     } else {
         $findings[] = finding(
             'medium',
@@ -325,6 +332,10 @@ function check_headers(array $ctx): array
         // Only a bare "*" (any source) is dangerous; a subdomain wildcard like *.cdn.example is normal.
         if (preg_match('~(?:^|;)\s*(?:default-src|script-src)\b[^;]*?\*(?!\.)~i', $csp)) {
             $severe[] = 'uses a wildcard (*) source';
+        }
+        // A scheme-only source such as "connect-src https:" allows ANY host with that scheme.
+        if (preg_match('~(https?):(?=\s|;|$)~i', $csp)) {
+            $weak[] = 'uses a scheme-only source (any https host)';
         }
         if ($severe !== [] || $weak !== []) {
             $all = array_merge($severe, $weak);
@@ -1578,6 +1589,27 @@ function check_exposed_secrets(array $ctx): array
     return $findings;
 }
 
+function check_javascript_urls(array $ctx): array
+{
+    $findings = [];
+    $body = (string) $ctx['body'];
+    if ($body === '') {
+        return $findings;
+    }
+    $count = (int) preg_match_all('~(?:href|src|action)\s*=\s*["\']javascript:~i', $body);
+    if ($count > 0) {
+        $findings[] = finding(
+            'low',
+            'javascript: URL(s) used',
+            $count . ' javascript: URL(s) found in the page. These are an XSS vector if any part is user-controlled.',
+            'Replace with a real anchor href or an addEventListener handler.'
+        );
+    } else {
+        $findings[] = okf('No javascript: URLs', 'No javascript: URLs found in the page.');
+    }
+    return $findings;
+}
+
 /* ------------------------------------------------------------------ *
  * Orchestrator
  * ------------------------------------------------------------------ */
@@ -1648,6 +1680,7 @@ function run_scan(string $rawUrl, array $opts = []): array
         check_inline_csp($ctx),
         check_form_csrf($ctx),
         check_beta_cdn($ctx),
+        check_javascript_urls($ctx),
     )];
     $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx))];
     $groups['files'] = ['title' => 'Exposed files & directories', 'findings' => check_files($ctx)];
