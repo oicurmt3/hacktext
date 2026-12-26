@@ -2205,7 +2205,7 @@ function run_snapshot_scan(array $snap): array
         'blocked' => $blocked,
         'meta' => [
             'duration' => round(microtime(true) - $started, 2),
-            'note' => 'Browser snapshot (captured in your browser). Only the header, content and privacy checks run — TLS, cookies, DNS, files, ports, probes and AI are not included.',
+            'note' => 'Browser snapshot (captured in your browser). Ran: security headers (incl. HSTS), information disclosure, content and privacy checks. Not run: TLS/certificate, cookies, DNS, files, ports, active probes and AI.',
         ],
     ];
 }
