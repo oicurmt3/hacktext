@@ -57,7 +57,7 @@ model, so a page can't prompt-inject it.
 The "Manual assist — browser capture" card has one draggable bookmarklet. On the
 target page it fetches the page in your own browser (your cookies and TLS) and
 copies a capture: status, headers, HTML and readable cookies. Paste it into the
-capture box and press **Analyse capture** to run the header, content and privacy
+capture box and press **Scan** to run the header, content and privacy
 checks on that response.
 
 The same box accepts a plain `Cookie` header (e.g. DevTools → Network, which

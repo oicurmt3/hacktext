@@ -200,6 +200,10 @@
             'Re-scan from an allowed network, or use Manual assist → browser capture (it fetches the page in your own browser). ');
         const a = el('a', null, 'Open Manual assist');
         a.href = '#manual-assist';
+        a.addEventListener('click', function () {
+            const assist = document.getElementById('manual-assist');
+            if (assist && assist.tagName === 'DETAILS') assist.open = true;
+        });
         p.append(a);
         card.append(p);
         return card;
@@ -361,8 +365,37 @@
     form.addEventListener('submit', async function (event) {
         event.preventDefault();
         const url = document.getElementById('url').value.trim();
-        if (!url) return;
-        if (!document.getElementById('opt-confirm').checked) {
+        const captureEl = document.getElementById('snapshot-input');
+        const capture = captureEl ? captureEl.value.trim() : '';
+
+        // Empty capture = a normal scan. A JSON object is a browser capture
+        // (analysed offline). Anything else is a Cookie header for a live scan.
+        let mode = 'scan';
+        if (capture !== '') {
+            if (capture.charAt(0) === '{') {
+                let parsed = null;
+                try { parsed = JSON.parse(capture); } catch (e) { parsed = null; }
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    showError('That looks like capture JSON but it could not be read. Copy it again with the bookmarklet, without editing it.');
+                    results.hidden = false;
+                    results.scrollIntoView({ behavior: 'smooth' });
+                    return;
+                }
+                mode = 'capture';
+            } else {
+                mode = 'cookies';
+            }
+        }
+
+        if (mode !== 'capture' && !url) {
+            showError(mode === 'cookies'
+                ? 'Enter the Website URL first, then paste the Cookie header.'
+                : 'Enter a Website URL to scan, or paste a browser capture below.');
+            results.hidden = false;
+            results.scrollIntoView({ behavior: 'smooth' });
+            return;
+        }
+        if (mode !== 'capture' && !document.getElementById('opt-confirm').checked) {
             showError('Confirm that you own the site or have permission to test it.');
             results.hidden = false;
             report.scrollIntoView({ behavior: 'smooth' });
@@ -377,8 +410,14 @@
         results.scrollIntoView({ behavior: 'smooth' });
 
         try {
-            const body = new FormData(form);
-            const resp = await fetch('scan.php', { method: 'POST', body: body });
+            let resp;
+            if (mode === 'capture') {
+                resp = await fetch('snapshot.php', { method: 'POST', body: new URLSearchParams({ snapshot: capture }) });
+            } else {
+                const body = new FormData(form);
+                if (mode === 'cookies') body.set('cookies', capture);
+                resp = await fetch('scan.php', { method: 'POST', body: body });
+            }
             if (resp.status === 401) {
                 window.location.href = 'login.php';
                 return;
@@ -399,73 +438,9 @@
         }
     });
 
-    /* ---------------- manual assist: browser capture ---------------- */
-
-    const snapshotButton = document.getElementById('snapshot-analyse');
-    const snapshotInput = document.getElementById('snapshot-input');
-    if (snapshotButton && snapshotInput) {
-        snapshotButton.addEventListener('click', async function () {
-            const text = snapshotInput.value.trim();
-            if (!text) return;
-
-            // A capture JSON (from the bookmarklet) is analysed offline; anything
-            // else is treated as a Cookie header for a live scan.
-            let isCapture = false;
-            if (text.charAt(0) === '{') {
-                let parsed = null;
-                try { parsed = JSON.parse(text); } catch (e) { parsed = null; }
-                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-                    showError('That looks like capture JSON but it could not be read. Copy it again with the bookmarklet, without editing it.');
-                    results.hidden = false;
-                    results.scrollIntoView({ behavior: 'smooth' });
-                    return;
-                }
-                isCapture = true;
-            }
-
-            if (!isCapture) {
-                if (!document.getElementById('url').value.trim()) {
-                    showError('Enter the Website URL first, then paste the Cookie header.');
-                    results.hidden = false;
-                    results.scrollIntoView({ behavior: 'smooth' });
-                    return;
-                }
-                if (!document.getElementById('opt-confirm').checked) {
-                    showError('Confirm that you own the site or have permission to test it.');
-                    results.hidden = false;
-                    report.scrollIntoView({ behavior: 'smooth' });
-                    return;
-                }
-            }
-
-            const timer = progressCycle();
-            snapshotButton.disabled = true;
-            results.hidden = false;
-            progress.hidden = false;
-            clearReport();
-            results.scrollIntoView({ behavior: 'smooth' });
-            try {
-                let resp;
-                if (isCapture) {
-                    resp = await fetch('snapshot.php', { method: 'POST', body: new URLSearchParams({ snapshot: text }) });
-                } else {
-                    const body = new FormData(form);
-                    body.set('cookies', text);
-                    resp = await fetch('scan.php', { method: 'POST', body: body });
-                }
-                if (resp.status === 401) { window.location.href = 'login.php'; return; }
-                const data = await resp.json().catch(function () { return null; });
-                if (!data) showError('The scanner returned an unreadable response.');
-                else render(data);
-            } catch (err) {
-                showError('Could not reach the scanner: ' + err.message);
-            } finally {
-                clearInterval(timer);
-                snapshotButton.disabled = false;
-                progress.hidden = true;
-                loadHistory();
-            }
-        });
+    if (location.hash === '#manual-assist') {
+        const assist = document.getElementById('manual-assist');
+        if (assist && assist.tagName === 'DETAILS') assist.open = true;
     }
 
     document.querySelectorAll('a.bookmarklet').forEach(function (link) {

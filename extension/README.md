@@ -17,7 +17,7 @@ site, because it uses the `chrome.cookies` API.
 2. Click the extension icon → **Copy cookies for this site**.
 3. In HackText, enter the Website URL and tick the permission box.
 4. Paste (`Ctrl+V`) into **Manual assist — browser capture** and press
-   **Analyse capture** — a Cookie header there runs a full live scan with it.
+   **Scan** — a Cookie header there runs a full live scan with it.
 
 The popup shows how many cookies were copied and how many were HttpOnly.
 

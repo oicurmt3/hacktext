@@ -52,7 +52,7 @@ document.getElementById('copy').addEventListener('click', async () => {
         const copied = await copyText(header);
         const httpOnly = cookies.filter((c) => c.httpOnly).length;
         setStatus(copied
-            ? 'Copied ' + cookies.length + ' cookies (' + httpOnly + ' HttpOnly). Paste into HackText → Manual assist → Analyse capture.'
+            ? 'Copied ' + cookies.length + ' cookies (' + httpOnly + ' HttpOnly). Paste into HackText → Manual assist → Scan.'
             : 'Could not reach the clipboard.');
     } catch (e) {
         setStatus('Could not read cookies: ' + (e && e.message ? e.message : e));

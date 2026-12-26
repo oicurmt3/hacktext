@@ -10,7 +10,7 @@ require_admin();
 $aiAvailable = deepseek_available();
 
 $bookmarklet = <<<'JS'
-javascript:(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const s=JSON.stringify({url:location.href,final_url:r.url,status:r.status,headers:h,body:await r.text(),cookies:document.cookie});try{await navigator.clipboard.writeText(s);alert('HackText capture copied ('+s.length+' chars). Paste it into HackText -> Manual assist -> Analyse capture.')}catch(x){prompt('Copy this capture JSON:',s)}}catch(e){alert('HackText capture failed: '+e)}})()
+javascript:(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const s=JSON.stringify({url:location.href,final_url:r.url,status:r.status,headers:h,body:await r.text(),cookies:document.cookie});try{await navigator.clipboard.writeText(s);alert('HackText capture copied ('+s.length+' chars). Paste it into HackText -> Manual assist -> press Scan.')}catch(x){prompt('Copy this capture JSON:',s)}}catch(e){alert('HackText capture failed: '+e)}})()
 JS;
 
 render_head('Scanner');
@@ -24,7 +24,7 @@ render_head('Scanner');
     <form id="scan-form" class="scan-form" autocomplete="off">
         <div class="field">
             <label for="url">Website URL</label>
-            <input type="text" id="url" name="url" inputmode="url" required
+            <input type="text" id="url" name="url" inputmode="url"
                    placeholder="https://example.com" spellcheck="false">
         </div>
 
@@ -46,8 +46,24 @@ render_head('Scanner');
             </label>
         </div>
 
+        <details class="field manual-assist" id="manual-assist">
+            <summary>Manual assist — browser capture</summary>
+            <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then click the HackText capture bookmarklet on that page. It copies a capture of what the real visitor sees: status, headers, HTML and readable cookies. Paste it here and press <strong>Scan</strong> to run the header, content and privacy checks on it. A plain <code>Cookie</code> header works too — paste that instead and Scan runs a full live scan with those cookies.</p>
+
+            <p class="bookmarklet-row">
+                <a id="bookmarklet-link" class="bookmarklet" href="<?= e($bookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText capture</a>
+                <span class="hint">Drag this button into your bookmarks bar, then click that bookmark while you are on the page you want to capture.</span>
+            </p>
+
+            <div class="field">
+                <label for="snapshot-input">Browser capture or Cookie header</label>
+                <textarea id="snapshot-input" class="mono" rows="5" spellcheck="false" placeholder="Paste the capture JSON or a Cookie header here"></textarea>
+                <small class="hint">The bookmarklet puts the capture JSON on your clipboard — paste it into this box. Leave this empty for a normal scan.</small>
+            </div>
+        </details>
+
         <label class="option confirm">
-            <input type="checkbox" name="confirm" id="opt-confirm" required>
+            <input type="checkbox" name="confirm" id="opt-confirm">
             <span>I own this site, or I have explicit permission to test it.</span>
         </label>
 
@@ -61,23 +77,6 @@ render_head('Scanner');
         <p id="progress-text">Scanning…</p>
     </div>
     <div id="report"></div>
-</section>
-
-<section id="manual-assist" class="manual-assist" aria-labelledby="snapshot-title">
-    <h2 id="snapshot-title">Manual assist — browser capture</h2>
-    <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then click the HackText capture bookmarklet on that page. It copies a capture of what the real visitor sees: status, headers, HTML and readable cookies. Paste it below and press <strong>Analyse capture</strong> to run the header, content and privacy checks on it. A plain <code>Cookie</code> header works too — paste that instead and it runs a full live scan with those cookies.</p>
-
-    <p class="bookmarklet-row">
-        <a id="bookmarklet-link" class="bookmarklet" href="<?= e($bookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText capture</a>
-        <span class="hint">Drag this button into your bookmarks bar, then click that bookmark while you are on the page you want to capture.</span>
-    </p>
-
-    <div class="field">
-        <label for="snapshot-input">Browser capture or Cookie header</label>
-        <textarea id="snapshot-input" class="mono" rows="5" spellcheck="false" placeholder="Paste the capture JSON or a Cookie header here"></textarea>
-        <small class="hint">The bookmarklet puts the capture JSON on your clipboard — paste it into this box.</small>
-    </div>
-    <div><button type="button" id="snapshot-analyse" class="primary">Analyse capture</button></div>
 </section>
 
 <section id="history" class="history" aria-labelledby="history-title">
