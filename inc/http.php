@@ -172,6 +172,29 @@ function host_classification(string $host): array
     return ['ok' => true, 'reason' => $reason, 'private' => $private, 'ips' => $ips];
 }
 
+/** A per-scan cookie jar file (curl's cookie engine), kept in the temp dir. */
+function http_cookie_file(): string
+{
+    if (empty($GLOBALS['http_cookie_file'])) {
+        $GLOBALS['http_cookie_file'] = sys_get_temp_dir() . '/hacktext-cookies-' . bin2hex(random_bytes(8)) . '.txt';
+        register_shutdown_function(static function (): void {
+            if (!empty($GLOBALS['http_cookie_file']) && is_file($GLOBALS['http_cookie_file'])) {
+                @unlink($GLOBALS['http_cookie_file']);
+            }
+        });
+    }
+    return (string) $GLOBALS['http_cookie_file'];
+}
+
+/** Start a fresh cookie jar (call at the beginning of a scan). */
+function http_cookie_reset(): void
+{
+    if (!empty($GLOBALS['http_cookie_file']) && is_file($GLOBALS['http_cookie_file'])) {
+        @unlink($GLOBALS['http_cookie_file']);
+    }
+    unset($GLOBALS['http_cookie_file']);
+}
+
 /**
  * Fetch a URL and return status, headers, capped body, timing and TLS info.
  *
@@ -239,11 +262,24 @@ function http_fetch(string $url, array $opts = []): array
         return $len;
     };
 
+    $defaultHeaders = [
+        'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language: en',
+    ];
+    if (!empty($GLOBALS['http_browser_mode'])) {
+        // Browser-like navigation headers (used with the browser User-Agent option).
+        $defaultHeaders = [
+            'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+            'Accept-Language: en-AU,en;q=0.9',
+            'Sec-Fetch-Dest: document',
+            'Sec-Fetch-Mode: navigate',
+            'Sec-Fetch-Site: none',
+            'Sec-Fetch-User: ?1',
+            'Upgrade-Insecure-Requests: 1',
+        ];
+    }
     $httpHeaders = array_merge(
-        [
-            'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language: en',
-        ],
+        $defaultHeaders,
         is_array($opts['headers'] ?? null) ? $opts['headers'] : []
     );
     curl_setopt_array($ch, [
@@ -261,6 +297,9 @@ function http_fetch(string $url, array $opts = []): array
         CURLOPT_HEADERFUNCTION => $headerFn,
         CURLOPT_WRITEFUNCTION => $writeFn,
         CURLOPT_HTTPHEADER => $httpHeaders,
+        CURLOPT_ENCODING => '',              // accept and auto-decode gzip/deflate/br
+        CURLOPT_COOKIEFILE => http_cookie_file(),
+        CURLOPT_COOKIEJAR => http_cookie_file(),
     ]);
     if ($caBundle !== '' && is_file($caBundle)) {
         curl_setopt($ch, CURLOPT_CAINFO, $caBundle);

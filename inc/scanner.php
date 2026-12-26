@@ -1871,9 +1871,11 @@ function run_scan(string $rawUrl, array $opts = []): array
     }
 
     // Optional: present as a normal browser so bot management serves the real page.
-    if (!empty($opts['browser_ua'])) {
+    $GLOBALS['http_browser_mode'] = !empty($opts['browser_ua']);
+    if ($GLOBALS['http_browser_mode']) {
         $GLOBALS['app_config']['user_agent'] = (string) cfg('browser_user_agent', cfg('user_agent'));
     }
+    http_cookie_reset();
 
     $host = (string) parse_url($url, PHP_URL_HOST);
     $hc = host_classification($host);

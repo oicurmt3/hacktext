@@ -16,8 +16,9 @@ render_head('How it scans');
     <p>
         <strong>Scan options:</strong> <em>AI analysis</em> asks DeepSeek for a second opinion;
         <em>active detection</em> runs the safe injection probes; <em>browser User-Agent</em>
-        presents the scanner as a desktop browser, which can get past bot-management
-        (Cloudflare/Akamai) responses that differ from what real visitors see.
+        presents the scanner as a desktop browser (browser headers, a per-scan cookie jar, gzip
+        decoding), which can get past bot-management (Cloudflare/Akamai) responses that differ
+        from what real visitors see.
     </p>
 
     <section>
