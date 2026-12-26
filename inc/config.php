@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * App configuration.
  *
- * Nothing is stored. The DeepSeek key is read server-side from ~/.dsh/.env
+ * Results stay in a private server-side history. The DeepSeek key is read server-side from ~/.dsh/.env
  * and is never printed or sent to the browser.
  */
 

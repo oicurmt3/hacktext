@@ -23,6 +23,10 @@ render_head('Privacy policy');
             DeepSeek API key never leaves the server.</li>
         <li>Your scan results are saved to a local history log so you can reopen
             them. Clear them any time with the "Clear history" button.</li>
+        <li>Errors on the server (a failed scan, an invalid snapshot, a PHP warning or a
+            browser error) are logged with the time and a little context — never passwords
+            or tokens — so problems can be diagnosed. The error log keeps the last 500
+            entries and can be cleared from the Errors page.</li>
     </ul>
 
     <h2>Turning the AI step off</h2>

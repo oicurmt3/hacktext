@@ -381,6 +381,17 @@ function http_fetch(string $url, array $opts = []): array
     }
     $finalBlock = $blocks !== [] ? end($blocks) : ['lines' => []];
     $result['headers'] = header_map($finalBlock['lines']);
+    // A redirect can set the session cookie, so keep Set-Cookie from every hop.
+    $allSetCookie = [];
+    foreach ($blocks as $block) {
+        $blockMap = header_map($block['lines']);
+        foreach ($blockMap['set-cookie'] ?? [] as $cookieLine) {
+            $allSetCookie[] = $cookieLine;
+        }
+    }
+    if ($allSetCookie !== []) {
+        $result['headers']['set-cookie'] = array_values(array_unique($allSetCookie));
+    }
     if ($result['status'] === 0) {
         $result['status'] = (int) ($finalBlock['status'] ?? 0);
     }

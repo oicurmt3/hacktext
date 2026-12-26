@@ -262,6 +262,13 @@ function check_ports(array $ctx): array
     if ($host === '' || !function_exists('fsockopen')) {
         return [finding('info', 'Port scan unavailable', 'The server cannot run a TCP port scan.', '')];
     }
+    $isSelf = false;
+    foreach ([($_SERVER['SERVER_NAME'] ?? ''), ($_SERVER['HTTP_HOST'] ?? '')] as $selfName) {
+        $selfName = strtolower(trim(explode(':', (string) $selfName)[0]));
+        if ($selfName !== '' && $selfName === strtolower($host)) {
+            $isSelf = true;
+        }
+    }
 
     $open = [];
     foreach (port_services() as $port => $name) {
@@ -284,6 +291,9 @@ function check_ports(array $ctx): array
     }
     if ($open === []) {
         $findings[] = okf('No common ports open', 'None of the checked common ports responded to a TCP connect.');
+    }
+    if ($isSelf && $open !== []) {
+        $findings[] = finding('info', 'Port check ran on the target\'s own server', 'The scanner and the target are the same host, so a locally reachable port may not be exposed to the internet.', 'Check the port from an outside network before acting on it.');
     }
     return $findings;
 }
@@ -2027,7 +2037,14 @@ function check_response_stability(array $ctx): array
         'x-content-type-options', 'server', 'permissions-policy', 'referrer-policy',
         'access-control-allow-origin',
     ] as $header) {
-        if (header_first($ctx['headers'], $header) !== header_first($second['headers'], $header)) {
+        $a = header_first($ctx['headers'], $header);
+        $b = header_first($second['headers'], $header);
+        if ($header === 'content-security-policy') {
+            // A per-request nonce changes every time — it is not a response difference.
+            $a = preg_replace("~'nonce-[^']+'~i", "'nonce-…'", $a) ?? $a;
+            $b = preg_replace("~'nonce-[^']+'~i", "'nonce-…'", $b) ?? $b;
+        }
+        if ($a !== $b) {
             $diffs[] = $header . ' header';
         }
     }
