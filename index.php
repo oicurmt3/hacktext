@@ -70,12 +70,17 @@ render_head('Scanner');
     <h2 id="snapshot-title">Manual assist — browser snapshot</h2>
     <p class="hint">If bot protection blocks the scanner, open the page in your own browser (pass the check), then run the bookmarklet below on that page. It copies a snapshot of what the real visitor sees (status, headers, HTML). Paste it here to run the header, content and privacy checks on that response — no live requests are made from the server.</p>
 
+    <p class="bookmarklet-row">
+        <a id="bookmarklet-link" class="bookmarklet" href="<?= e($bookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText snapshot</a>
+        <span class="hint">Drag this button into your bookmarks bar, then click that bookmark while you are on the page you want to snapshot.</span>
+    </p>
+
     <details class="field">
-        <summary>Bookmarklet code (copy it, then make a bookmark)</summary>
+        <summary>Bookmarklet code (copy fallback)</summary>
         <label for="bookmarklet-code">Bookmarklet</label>
         <textarea id="bookmarklet-code" class="mono" rows="4" readonly spellcheck="false"><?= e($bookmarklet) ?></textarea>
         <div><button type="button" id="copy-bookmarklet" class="secondary">Copy bookmarklet code</button></div>
-        <small class="hint">Create a browser bookmark and put this code in its URL, then click it while on the site you are testing. (Typing <code>javascript:</code> in the address bar is often stripped by browsers.)</small>
+        <small class="hint">Or copy the code and paste it as the URL of a new bookmark. (Typing <code>javascript:</code> in the address bar is often stripped by browsers.)</small>
     </details>
 
     <div class="field">

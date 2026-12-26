@@ -423,5 +423,16 @@
         });
     }
 
+    const bookmarkletLink = document.getElementById('bookmarklet-link');
+    if (bookmarkletLink) {
+        bookmarkletLink.addEventListener('dragstart', function (event) {
+            if (!event.dataTransfer) return;
+            const href = bookmarkletLink.getAttribute('href') || '';
+            event.dataTransfer.setData('text/uri-list', href);
+            event.dataTransfer.setData('text/plain', href);
+            event.dataTransfer.effectAllowed = 'copyLink';
+        });
+    }
+
     loadHistory();
 })();

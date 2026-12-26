@@ -127,6 +127,16 @@ details > summary { cursor: pointer; font-weight: 600; }
 .manual-assist h2 { margin: 0; }
 .manual-assist .hint { margin: 0; }
 
+.bookmarklet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
+.bookmarklet {
+    display: inline-flex; align-items: center; padding: 10px 16px;
+    border-radius: 8px; background: var(--brand); color: #fff;
+    font-weight: 600; text-decoration: none; cursor: grab; user-select: none;
+}
+.bookmarklet:hover { background: var(--brand-strong); }
+.bookmarklet:active { cursor: grabbing; }
+.bookmarklet:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 .options { display: grid; gap: 12px; }
 .option { display: flex; gap: 10px; align-items: flex-start; }
 .option input { margin-top: 3px; }
