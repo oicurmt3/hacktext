@@ -13,6 +13,12 @@ render_head('How it scans');
         exploits, writes to, or downloads data from the target. Each finding is
         graded high / medium / low / info (or shown as a green pass).
     </p>
+    <p>
+        <strong>Scan options:</strong> <em>AI analysis</em> asks DeepSeek for a second opinion;
+        <em>active detection</em> runs the safe injection probes; <em>browser User-Agent</em>
+        presents the scanner as a desktop browser, which can get past bot-management
+        (Cloudflare/Akamai) responses that differ from what real visitors see.
+    </p>
 
     <section>
         <h2>HTTPS &amp; TLS</h2>

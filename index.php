@@ -35,6 +35,10 @@ render_head('Scanner');
                 <input type="checkbox" name="active" id="opt-active" checked>
                 <span>Run active detection tests (safe - inert marker and single quote only)</span>
             </label>
+            <label class="option">
+                <input type="checkbox" name="browser_ua" id="opt-browser-ua">
+                <span>Use a browser User-Agent (may get past bot-management blocks)</span>
+            </label>
         </div>
 
         <label class="option confirm">

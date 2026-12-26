@@ -1870,6 +1870,11 @@ function run_scan(string $rawUrl, array $opts = []): array
         return scan_error('That URL is too long.');
     }
 
+    // Optional: present as a normal browser so bot management serves the real page.
+    if (!empty($opts['browser_ua'])) {
+        $GLOBALS['app_config']['user_agent'] = (string) cfg('browser_user_agent', cfg('user_agent'));
+    }
+
     $host = (string) parse_url($url, PHP_URL_HOST);
     $hc = host_classification($host);
     if (!$hc['ok']) {

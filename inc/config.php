@@ -30,6 +30,9 @@ $config = [
     // What this scanner calls itself when it fetches a target.
     'user_agent'  => 'HackText-Security-Scanner/1.0 (authorized security testing)',
 
+    // Optional browser User-Agent (used when the "browser User-Agent" option is ticked).
+    'browser_user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+
     // Fetch limits for the site under test.
     'connect_timeout'     => 8,      // seconds to open a connection
     'timeout'             => 20,     // seconds for a whole request

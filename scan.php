@@ -27,6 +27,7 @@ set_time_limit(240);
 $opts = [
     'ai' => !empty($_POST['ai']),
     'active' => !empty($_POST['active']),
+    'browser_ua' => !empty($_POST['browser_ua']),
 ];
 
 $result = run_scan($url, $opts);
