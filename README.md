@@ -35,6 +35,10 @@ most places - the UI makes you confirm you have permission before every scan.
 - **Email & DNS** - SPF, DMARC and CAA records.
 - **Injection detection (safe)** - reflected input (possible XSS) using an inert
   marker, and SQL-injection using only a single quote and error observation.
+- **Site discovery (informational)** - subdomains from public Certificate
+  Transparency logs plus a short DNS probe list, and a same-site crawl of up to
+  8 pages (depth 2). Shown in its own Site discovery section, not scored, and
+  included in the normal scan at no extra credit cost.
 
 ## Copy report & history
 
@@ -120,9 +124,9 @@ php -S 127.0.0.1:8090 -t .
 ## Access, credits and the admin page
 
 The scanner is public. Each visitor (a long-lived `ht_visitor` cookie) gets
-**one free scan**. After that a **Stripe Checkout payment** (default $10 AUD
-for 10 scans) adds credits — paid via `pay.php`; credits are stored per visitor
-in `data/visitors.json`. History is per-visitor.
+**one free scan** (including Site discovery). After that a **Stripe Checkout
+payment** (default $10 AUD for 10 scans) adds credits — paid via `pay.php`;
+credits are stored per visitor in `data/visitors.json`. History is per-visitor.
 
 The hidden admin page is `admin.php` (not linked anywhere; `noindex`). Log in
 with `ADMIN_PASSWORD` and scans from that browser are unlimited. `login.php`

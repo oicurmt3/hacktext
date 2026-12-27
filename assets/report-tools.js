@@ -58,6 +58,28 @@ function groupPoints(g) {
         L.push('Note: HackText only sees what a site sends to a browser. Server-side protections (rate limiting, validation, firewall rules) cannot be seen from outside, so a finding may be a false positive — treat results as pointers, not proof.');
         L.push('');
 
+        const disc = data.discovery;
+        if (disc && ((disc.subdomains && disc.subdomains.length) || (disc.pages && disc.pages.length) || disc.subdomains_error || disc.pages_error)) {
+            L.push('[Site discovery] — informational only, not counted in the security score');
+            if (disc.subdomains && disc.subdomains.length) {
+                L.push('Subdomains (' + disc.subdomains.length + (disc.subdomains_truncated ? '+' : '') + '):');
+                disc.subdomains.forEach(function (name) { L.push('  - ' + name); });
+            } else if (disc.subdomains_error) {
+                L.push('Subdomain lookup: ' + disc.subdomains_error);
+            }
+            if (disc.pages && disc.pages.length) {
+                L.push('Pages crawled (' + disc.pages.length + '):');
+                disc.pages.forEach(function (p) {
+                    if (!p) return;
+                    L.push('  - [' + (p.status || 0) + '] ' + (p.url || '') + (p.title ? ' — ' + p.title : ''));
+                });
+            } else if (disc.pages_error) {
+                L.push('Crawl: ' + disc.pages_error);
+            }
+            if (disc.subdomains_truncated || disc.pages_truncated) L.push('Discovery stopped at its item/time limit.');
+            L.push('');
+        }
+
         data.groups.forEach(function (g) {
             L.push('[' + g.title + ' — ' + groupPoints(g) + ' pts]');
             g.findings.forEach(function (f) {

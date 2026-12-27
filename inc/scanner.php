@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/http.php';
+require_once __DIR__ . '/discovery.php';
 
 /** One finding: severity is high|medium|low|info|ok. */
 function finding(string $severity, string $title, string $detail = '', string $fix = ''): array
@@ -2547,7 +2548,7 @@ function run_scan(string $rawUrl, array $opts = []): array
     $score = max(0, min(100, $score));
 
     $quality = quality_report($ctx);
-
+    $discovery = discovery_run($ctx);
     $ai = ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''];
     if (!empty($opts['ai'])) {
         $ctx['external_hosts'] = html_extract($ctx)['external_hosts'] ?? [];
@@ -2570,6 +2571,7 @@ function run_scan(string $rawUrl, array $opts = []): array
         'counts' => $counts,
         'groups' => array_values($groups),
         'quality' => $quality,
+        'discovery' => $discovery,
         'ai' => $ai,
         'blocked' => $blocked,
         'meta' => [
@@ -2686,7 +2688,7 @@ function run_snapshot_scan(array $snap, array $opts = []): array
     $score = max(0, min(100, $score));
 
     $quality = quality_report($ctx);
-
+    $discovery = discovery_run($ctx);
     $ai = ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''];
     if (!empty($opts['ai'])) {
         $ctx['external_hosts'] = html_extract($ctx)['external_hosts'] ?? [];
@@ -2710,6 +2712,7 @@ function run_snapshot_scan(array $snap, array $opts = []): array
         'counts' => $counts,
         'groups' => array_values($groups),
         'quality' => $quality,
+        'discovery' => $discovery,
         'ai' => $ai,
         'blocked' => $blocked,
         'meta' => [

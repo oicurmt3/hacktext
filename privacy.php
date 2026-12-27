@@ -41,6 +41,12 @@ render_head('Privacy policy');
     <h2>What happens when you run a scan</h2>
     <ul>
         <li>The scanner fetches the URL you provide and inspects its response.</li>
+        <li>To find related pages, it looks up your domain’s public Certificate
+            Transparency records (via Cert Spotter, with crt.sh as a fallback), probes a
+            short list of common subdomain names in DNS, and fetches same-site links
+            found on the submitted page (up to 8 pages, depth 2). The discovered
+            subdomains and crawled pages are stored with the scan result and shown in
+            the Site discovery section.</li>
         <li>If you leave <strong>AI analysis</strong> enabled, a sanitised summary of
             that response (headers, cookies, forms, scripts, and a capped slice of
             the HTML) is sent to <strong>DeepSeek</strong>'s API to look for further

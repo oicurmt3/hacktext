@@ -93,6 +93,42 @@ function sv_groups(array $groups): void
     }
 }
 
+function sv_discovery(array $discovery): void
+{
+    $subs = is_array($discovery['subdomains'] ?? null) ? $discovery['subdomains'] : [];
+    $pages = is_array($discovery['pages'] ?? null) ? $discovery['pages'] : [];
+    if ($subs === [] && $pages === [] && empty($discovery['subdomains_error']) && empty($discovery['pages_error'])) {
+        return;
+    }
+    ?>
+    <section class="discovery">
+        <h2>Site discovery</h2>
+        <p class="hint">Found from public Certificate Transparency logs, a small DNS probe list and same-site links. Informational only — not counted in the security score.</p>
+        <?php if ($subs !== []): ?>
+            <h3>Subdomains (<?= count($subs) ?><?= !empty($discovery['subdomains_truncated']) ? '+' : '' ?>)</h3>
+            <ul class="discovery-list">
+                <?php foreach ($subs as $name): ?><li><?= e((string) $name) ?></li><?php endforeach; ?>
+            </ul>
+        <?php elseif (!empty($discovery['subdomains_error'])): ?>
+            <p class="hint">Subdomain lookup: <?= e((string) $discovery['subdomains_error']) ?></p>
+        <?php endif; ?>
+        <?php if ($pages !== []): ?>
+            <h3>Pages crawled (<?= count($pages) ?>)</h3>
+            <ul class="discovery-pages">
+                <?php foreach ($pages as $page): if (!is_array($page)) { continue; } ?>
+                    <li><code><?= e((string) ($page['url'] ?? '')) ?></code><?php if (!empty($page['title'])): ?> — <?= e((string) $page['title']) ?><?php endif; ?><?php if (!empty($page['status'])): ?> (HTTP <?= (int) $page['status'] ?>)<?php endif; ?></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php elseif (!empty($discovery['pages_error'])): ?>
+            <p class="hint">Crawl: <?= e((string) $discovery['pages_error']) ?></p>
+        <?php endif; ?>
+        <?php if (!empty($discovery['subdomains_truncated']) || !empty($discovery['pages_truncated'])): ?>
+            <p class="hint">Discovery stopped at its item/time limit.</p>
+        <?php endif; ?>
+    </section>
+    <?php
+}
+
 $counts = is_array($entry['counts'] ?? null) ? $entry['counts'] : [];
 $target = is_array($entry['target'] ?? null) ? $entry['target'] : [];
 $ts = (int) ($entry['ts'] ?? 0);
@@ -121,6 +157,8 @@ render_head('Scan — ' . (string) ($target['url'] ?? 'report'));
     <?php endif; ?>
 
     <?php sv_groups(is_array($entry['groups'] ?? null) ? $entry['groups'] : []); ?>
+
+    <?php if (is_array($entry['discovery'] ?? null)) { sv_discovery($entry['discovery']); } ?>
 
     <?php if (!empty($entry['quality']['groups'])): ?>
         <h2>Site quality — <?= (int) ($entry['quality']['score'] ?? 0) ?>/100 (grade <?= e((string) ($entry['quality']['grade'] ?? '')) ?>)</h2>

@@ -217,6 +217,46 @@
         return wrap;
     }
 
+    function renderDiscovery(discovery) {
+        if (!discovery) return null;
+        const subs = Array.isArray(discovery.subdomains) ? discovery.subdomains : [];
+        const pages = Array.isArray(discovery.pages) ? discovery.pages : [];
+        if (!subs.length && !pages.length && !discovery.subdomains_error && !discovery.pages_error) return null;
+        const wrap = el('section', 'discovery');
+        wrap.append(el('h2', null, 'Site discovery'));
+        wrap.append(el('p', 'hint', 'Found from public Certificate Transparency logs, a small DNS probe list and same-site links. Informational only — not counted in the security score.'));
+
+        if (subs.length) {
+            wrap.append(el('h3', null, 'Subdomains (' + subs.length + (discovery.subdomains_truncated ? '+' : '') + ')'));
+            const ul = el('ul', 'discovery-list');
+            subs.forEach(function (name) { ul.append(el('li', null, String(name))); });
+            wrap.append(ul);
+        } else if (discovery.subdomains_error) {
+            wrap.append(el('p', 'hint', 'Subdomain lookup: ' + discovery.subdomains_error));
+        }
+
+        if (pages.length) {
+            wrap.append(el('h3', null, 'Pages crawled (' + pages.length + ')'));
+            const ul = el('ul', 'discovery-pages');
+            pages.forEach(function (page) {
+                if (!page || typeof page !== 'object') return;
+                const li = el('li');
+                li.append(el('code', null, String(page.url || '')));
+                if (page.title) li.append(document.createTextNode(' — ' + page.title));
+                if (page.status) li.append(document.createTextNode(' (HTTP ' + page.status + ')'));
+                ul.append(li);
+            });
+            wrap.append(ul);
+        } else if (discovery.pages_error) {
+            wrap.append(el('p', 'hint', 'Crawl: ' + discovery.pages_error));
+        }
+
+        if (discovery.subdomains_truncated || discovery.pages_truncated) {
+            wrap.append(el('p', 'hint', 'Discovery stopped at its item/time limit.'));
+        }
+        return wrap;
+    }
+
     function renderAi(ai, groups) {
         const section = el('section', 'ai');
         section.append(el('h2', null, 'AI analysis'));
@@ -281,6 +321,8 @@
             if (charts) report.append(charts);
         }
         report.append(renderTarget(data));
+        const discovery = renderDiscovery(data.discovery);
+        if (discovery) report.append(discovery);
         report.append(renderGroups(data.groups));
         if (data.quality) report.append(renderQuality(data.quality));
         if (data.ai && data.ai.enabled) report.append(renderAi(data.ai, data.groups));
