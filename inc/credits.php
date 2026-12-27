@@ -4,16 +4,13 @@ declare(strict_types=1);
 /**
  * Visitors and scan credits.
  *
- * Each visitor gets one free scan. After that, a Stripe payment buys 10 more
- * scans. The visitor is identified by a long-lived cookie; the records live in
+ * Each visitor gets one free scan. After that, a Stripe payment buys a pack of
+ * more scans. The visitor is identified by a long-lived cookie; the records live in
  * a protected data/ file. A logged-in admin is unlimited.
  */
 
 const HT_VISITOR_COOKIE = 'ht_visitor';
 const HT_FREE_GOES = 1;
-const HT_GOES_PER_PURCHASE = 10;
-const HT_PRICE_CENTS = 1000;       // $10.00
-const HT_PRICE_CURRENCY = 'aud';
 
 function ht_visitors_file(): string
 {
@@ -193,7 +190,7 @@ function visitor_credit_session(string $sessionId): bool
         if (in_array($sessionId, $done, true)) {
             return false;
         }
-        $rec['credits'] = (int) ($rec['credits'] ?? 0) + HT_GOES_PER_PURCHASE;
+        $rec['credits'] = (int) ($rec['credits'] ?? 0) + stripe_credits();
         $done[] = $sessionId;
         $rec['paid_sessions'] = array_slice($done, -50);
         $pending = is_array($rec['pending_sessions'] ?? null) ? $rec['pending_sessions'] : [];

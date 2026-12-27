@@ -62,6 +62,19 @@ $config = [
     'admin'       => [
         'password' => $adminPassword,
     ],
+
+    // 3D view is hidden for now (code stays in assets/report-3d.js).
+    'show_3d'     => false,
+
+    // Stripe defaults. The admin Payments page saves overrides to data/settings.json.
+    'stripe'      => [
+        'secret_key' => '',
+        'publishable_key' => '',
+        'test_mode' => false,
+        'price_cents' => 1000,
+        'currency' => 'aud',
+        'credits' => 10,
+    ],
 ];
 
 $local = __DIR__ . '/config.local.php';

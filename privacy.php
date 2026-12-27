@@ -17,7 +17,7 @@ render_head('Privacy policy');
     <h2>Scans, credits and payments</h2>
     <p>
         Each visitor gets one free scan. After that, scans are bought in packs
-        of 10 for $10 AUD through Stripe Checkout. Stripe handles the card
+        of <?= (int) stripe_credits() ?> for <?= e(stripe_price_label()) ?> through Stripe Checkout. Stripe handles the card
         details; HackText never sees them. We store the Stripe Checkout session
         id and your remaining scan count, tied to the <code>ht_visitor</code>
         cookie.

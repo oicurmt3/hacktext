@@ -123,6 +123,7 @@
         const threeBtn = make('button', 'secondary chart3d-toggle', 'View in 3D');
         threeBtn.type = 'button';
         threeBtn.title = 'Show a rotatable 3D view of points lost by category';
+        threeBtn.hidden = window.HACKTEXT_SHOW_3D !== true;
         head.append(threeBtn);
         section.append(head);
 

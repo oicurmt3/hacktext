@@ -97,6 +97,7 @@ render_head('Admin');
         <a href="scans.php">All scans</a> ·
         <a href="errors.php">Errors &amp; notices</a> ·
         <a href="insights.php">Insights</a> ·
+        <a href="payments.php">Payments</a> ·
         <a href="index.php">Scanner</a> ·
         <a href="admin.php?logout=1">Log out</a>
     </p>

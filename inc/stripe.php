@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 function stripe_secret_key(): string
 {
-    return trim((string) cfg('stripe.secret_key', ''));
+    return stripe_settings()['secret_key'];
 }
 
 function stripe_configured(): bool
@@ -17,15 +17,15 @@ function stripe_configured(): bool
 }
 
 /**
- * Use the dummy (test) checkout when Stripe is not configured, or when
- * config stripe.test_mode is switched on.
+ * Use the dummy (test) checkout when Stripe is not configured, or when the
+ * admin-saved stripe.test_mode is switched on.
  */
 function stripe_test_mode(): bool
 {
     if (!stripe_configured()) {
         return true;
     }
-    return (bool) cfg('stripe.test_mode', false);
+    return (bool) stripe_settings()['test_mode'];
 }
 
 /** Absolute base URL of this app (for Stripe's success/cancel URLs). */
@@ -80,7 +80,7 @@ function stripe_api(string $method, string $path, array $params = []): array
     return is_array($json) ? $json : ['error' => ['message' => 'Unexpected response from Stripe.']];
 }
 
-/** Create a Checkout Session for 10 scans and return the Stripe response. */
+/** Create a Checkout Session for the configured scan pack and return the Stripe response. */
 function stripe_create_checkout(string $visitor): array
 {
     $base = ht_base_url();
@@ -94,9 +94,9 @@ function stripe_create_checkout(string $visitor): array
             [
                 'quantity' => 1,
                 'price_data' => [
-                    'currency' => HT_PRICE_CURRENCY,
-                    'unit_amount' => HT_PRICE_CENTS,
-                    'product_data' => ['name' => 'HackText — ' . HT_GOES_PER_PURCHASE . ' scans'],
+                    'currency' => stripe_currency(),
+                    'unit_amount' => stripe_price_cents(),
+                    'product_data' => ['name' => 'HackText — ' . stripe_credits() . ' scans'],
                 ],
             ],
         ],

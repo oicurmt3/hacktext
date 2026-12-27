@@ -52,7 +52,7 @@ render_head('Test payment');
 <section class="login">
     <h1>Test payment</h1>
     <p class="notice">Dummy Stripe Checkout — no real money is charged.</p>
-    <p>Amount: <strong>$10.00 AUD</strong> — 10 scans</p>
+    <p>Amount: <strong><?= e(stripe_price_label()) ?></strong> — <?= (int) stripe_credits() ?> scans</p>
     <form method="post" action="pay-test.php?session_id=<?= e($sid) ?>">
         <button type="submit" name="action" value="pay" class="primary">Simulate successful payment</button>
         <button type="submit" name="action" value="cancel" class="secondary">Cancel</button>

@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 $GLOBALS['app_config'] = require __DIR__ . '/config.php';
 
+require __DIR__ . '/settings.php';
 require __DIR__ . '/errors.php';
 ht_install_error_tracking();
 require __DIR__ . '/credits.php';
@@ -188,6 +189,7 @@ function render_admin_nav(): void
         'scans.php' => 'All scans',
         'errors.php' => 'Errors',
         'insights.php' => 'Insights',
+        'payments.php' => 'Payments',
         'index.php' => 'Scanner',
     ];
     ?>
@@ -234,6 +236,7 @@ function render_head(string $title): void
 <script type="importmap" nonce="<?= e($nonce) ?>">
 {"imports":{"three":"<?= e('./' . asset('vendor/three/three.module.min.js')) ?>"}}
 </script>
+<script nonce="<?= e($nonce) ?>">window.HACKTEXT_SHOW_3D = <?= cfg('show_3d', false) ? 'true' : 'false' ?>;</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>

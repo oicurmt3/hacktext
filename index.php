@@ -82,9 +82,9 @@ render_head('Scanner');
                 Admin — unlimited scans.
             <?php elseif ($access['remaining'] > 0): ?>
                 <?= (int) $access['remaining'] ?> scan<?= $access['remaining'] === 1 ? '' : 's' ?> remaining.
-                <a href="pay.php">Buy 10 for $10</a>
+                <a href="pay.php">Buy <?= (int) stripe_credits() ?> for <?= e(stripe_price_label()) ?></a>
             <?php else: ?>
-                No scans left. <a href="pay.php">Buy 10 scans for $10</a>
+                No scans left. <a href="pay.php">Buy <?= (int) stripe_credits() ?> scans for <?= e(stripe_price_label()) ?></a>
             <?php endif; ?>
         </p>
 
@@ -113,7 +113,11 @@ render_head('Scanner');
 </section>
 
 <script nonce="<?= e(csp_nonce()) ?>">
-window.HACKTEXT = { aiAvailable: <?= $aiAvailable ? 'true' : 'false' ?> };
+window.HACKTEXT = {
+    aiAvailable: <?= $aiAvailable ? 'true' : 'false' ?>,
+    payShort: <?= js('Buy ' . stripe_credits() . ' for ' . stripe_price_label()) ?>,
+    payLong: <?= js('Buy ' . stripe_credits() . ' scans for ' . stripe_price_label()) ?>
+};
 </script>
 <script src="<?= e(asset('vendor/chart.umd.min.js')) ?>" defer></script>
 <script src="<?= e(asset('report-charts.js')) ?>" defer></script>

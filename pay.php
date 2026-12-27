@@ -47,11 +47,11 @@ if ($sid !== '') {
             $message = 'Payment not completed yet. If you just paid, refresh in a moment.';
         } elseif ((string) ($session['metadata']['visitor'] ?? ($session['client_reference_id'] ?? '')) !== visitor_id()) {
             $error = 'That payment belongs to a different browser.';
-        } elseif ((int) ($session['amount_total'] ?? 0) !== HT_PRICE_CENTS || strtolower((string) ($session['currency'] ?? '')) !== HT_PRICE_CURRENCY) {
+        } elseif ((int) ($session['amount_total'] ?? 0) !== stripe_price_cents() || strtolower((string) ($session['currency'] ?? '')) !== stripe_currency()) {
             $error = 'That payment amount did not match.';
         } else {
             $added = visitor_credit_session($sid);
-            $message = $added ? ('Thanks! ' . HT_GOES_PER_PURCHASE . ' scans have been added.') : 'This payment was already credited.';
+            $message = $added ? ('Thanks! ' . stripe_credits() . ' scans have been added.') : 'This payment was already credited.';
         }
     }
 }
@@ -62,10 +62,10 @@ if ($sid === '' && ($_GET['check'] ?? '') === '1' && !$testMode && stripe_config
         $ps = payment_lookup_session((string) $psid);
         if ((string) ($ps['payment_status'] ?? '') === 'paid'
             && (string) ($ps['metadata']['visitor'] ?? '') === visitor_id()
-            && (int) ($ps['amount_total'] ?? 0) === HT_PRICE_CENTS
+            && (int) ($ps['amount_total'] ?? 0) === stripe_price_cents()
         ) {
             if (visitor_credit_session((string) $psid)) {
-                $message = 'Thanks! ' . HT_GOES_PER_PURCHASE . ' scans have been added.';
+                $message = 'Thanks! ' . stripe_credits() . ' scans have been added.';
             }
         }
     }
@@ -96,12 +96,12 @@ render_head('Buy more scans');
         <?php endif; ?>
     </p>
 
-    <p><strong>10 scans for $10 AUD</strong> — paid securely through Stripe Checkout.
+    <p><strong><?= (int) stripe_credits() ?> scans for <?= e(stripe_price_label()) ?></strong> — paid securely through Stripe Checkout.
         The scans are added automatically after payment.</p>
 
     <?php if ($testMode || stripe_configured()): ?>
         <form method="post" action="pay.php">
-            <button type="submit" name="action" value="checkout" class="primary">Pay $10 — get 10 scans<?= $testMode ? ' (test)' : '' ?></button>
+            <button type="submit" name="action" value="checkout" class="primary">Pay <?= e(stripe_price_label()) ?> — get <?= (int) stripe_credits() ?> scans<?= $testMode ? ' (test)' : '' ?></button>
         </form>
     <?php else: ?>
         <p class="error-inline">Payments are not configured yet.</p>

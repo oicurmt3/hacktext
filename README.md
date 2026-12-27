@@ -65,7 +65,8 @@ sits on every face that lost points (a clean 0-pt face has no ball), with
 matching colour and size plus a name/points label badge. Everything is opaque
 (no glow, no transparency). Drag to orbit, scroll or pinch to zoom, hover for
 details.
-Nothing 3D is loaded until clicked.
+Nothing 3D is loaded until clicked. The 3D view is **hidden for now** via
+`'show_3d' => false` in `inc/config.php` (the code and assets stay in place).
 
 ## Site quality
 
@@ -119,17 +120,22 @@ php -S 127.0.0.1:8090 -t .
 ## Access, credits and the admin page
 
 The scanner is public. Each visitor (a long-lived `ht_visitor` cookie) gets
-**one free scan**. After that a **Stripe Checkout payment of $10 AUD adds 10
-scans** (paid via `pay.php`; credits are stored per visitor in
-`data/visitors.json`). History is per-visitor.
+**one free scan**. After that a **Stripe Checkout payment** (default $10 AUD
+for 10 scans) adds credits — paid via `pay.php`; credits are stored per visitor
+in `data/visitors.json`. History is per-visitor.
 
 The hidden admin page is `admin.php` (not linked anywhere; `noindex`). Log in
 with `ADMIN_PASSWORD` and scans from that browser are unlimited. `login.php`
 now just redirects to the scanner.
 
-If `STRIPE_SECRET_KEY` is not set (or `stripe.test_mode` is true in config),
-`pay.php` uses a **dummy checkout** (`pay-test.php`) that simulates a successful
-payment — no money is charged. Add the Stripe key to switch to real Checkout.
+Admin → **Payments** (`payments.php`) holds all the Stripe settings: secret key,
+optional publishable key, price, scans per purchase, currency and a dummy-test
+toggle. They are saved to the protected `data/settings.json` and override the
+config defaults.
+
+If no Stripe secret key is saved (or the dummy-test toggle is on), `pay.php`
+uses a **dummy checkout** (`pay-test.php`) that simulates a successful payment —
+no money is charged. Save a real key with the toggle off to switch to live Checkout.
 
 ## Configuration
 
@@ -144,7 +150,8 @@ STRIPE_SECRET_KEY=sk_live_...
 
 - `DEEPSEEK_API_KEY` enables the AI analysis.
 - `ADMIN_PASSWORD` is the password for the hidden admin page (`admin.php`).
-- `STRIPE_SECRET_KEY` enables the $10 / 10-scan Stripe Checkout payments.
+- `STRIPE_SECRET_KEY` is an optional fallback default for the Stripe key — the
+  admin Payments page is the recommended place to set it (and overrides this).
 
 Per-server overrides go in `inc/config.local.php` (git-ignored and blocked by
 `.htaccess`). On the live server that file also sets `block_private_ips => true`,

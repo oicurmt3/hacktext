@@ -26,7 +26,7 @@ set_time_limit(240);
 if (!visitor_consume_go()) {
     json_out([
         'ok' => false,
-        'error' => 'You have used your free scan. Buy 10 more scans for $10 AUD at pay.php.',
+        'error' => 'You have used your free scan. Buy ' . stripe_credits() . ' more scans for ' . stripe_price_label() . ' at pay.php.',
         'pay_url' => 'pay.php',
         'access' => visitor_summary(),
     ], 402);

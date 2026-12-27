@@ -312,15 +312,18 @@
             box.textContent = 'Admin — unlimited scans.';
             return;
         }
+        const pay = window.HACKTEXT || {};
+        const payShort = pay.payShort || 'Buy more scans';
+        const payLong = pay.payLong || 'Buy more scans';
         if (access.remaining > 0) {
             box.append(document.createTextNode(access.remaining + ' scan' + (access.remaining === 1 ? '' : 's') + ' remaining. '));
-            const a = el('a', null, 'Buy 10 for $10');
+            const a = el('a', null, payShort);
             a.href = 'pay.php';
             box.append(a);
             return;
         }
         box.append(document.createTextNode('No scans left. '));
-        const a = el('a', null, 'Buy 10 scans for $10');
+        const a = el('a', null, payLong);
         a.href = 'pay.php';
         box.append(a);
     }

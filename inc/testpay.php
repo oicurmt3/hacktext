@@ -37,8 +37,8 @@ function testpay_create(string $visitor): array
     $all = testpay_load();
     $all[$id] = [
         'visitor' => $visitor,
-        'amount' => HT_PRICE_CENTS,
-        'currency' => HT_PRICE_CURRENCY,
+        'amount' => stripe_price_cents(),
+        'currency' => stripe_currency(),
         'status' => 'open',
         'ts' => time(),
     ];
