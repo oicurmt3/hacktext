@@ -54,6 +54,33 @@ $avg = $scoreN > 0 ? round($scoreSum / $scoreN, 1) : 0;
 
 $suggestion = '';
 $suggestionItems = [];
+
+/** The model may return a top-level list, or wrap it as {"rules":[...]}, {"findings":[...]}, etc. */
+function insights_extract_suggestions(mixed $decoded): array
+{
+    if (!is_array($decoded)) {
+        return [];
+    }
+    if (array_is_list($decoded)) {
+        $items = [];
+        foreach ($decoded as $item) {
+            if (is_array($item)) {
+                $items[] = $item;
+            }
+        }
+        return $items;
+    }
+    foreach ($decoded as $value) {
+        if (is_array($value)) {
+            $found = insights_extract_suggestions($value);
+            if ($found !== []) {
+                return $found;
+            }
+        }
+    }
+    return [];
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 30) === 'suggest') {
     if (!deepseek_available()) {
         $suggestion = 'AI is not configured.';
@@ -70,20 +97,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 30) =
             $u = (string) ($e['target']['url'] ?? ($e['url'] ?? ''));
             $lines[] = '- ' . $u . ' | score ' . ($e['score'] ?? '?') . ' | ' . json_encode($e['counts'] ?? []);
         }
-        $system = 'You help maintain a website security and privacy scanner. Based on aggregate finding counts from its archive of scans, suggest whether existing rules should change severity, be refined to avoid false positives, or whether new deterministic checks should be hardcoded. Be concrete and brief. Return a JSON array of objects: {"title": "...", "kind": "new-check|severity|false-positive", "why": "...", "rule": "..."}';
+        $system = 'You help maintain a website security and privacy scanner. Based on aggregate finding counts from its archive of scans, suggest whether existing rules should change severity, be refined to avoid false positives, or whether new deterministic checks should be hardcoded. Be concrete and brief. Return ONLY valid JSON in this shape: {"rules": [{"title": "...", "kind": "new-check|severity|false-positive", "why": "...", "rule": "..."}]}';
         $chat = deepseek_chat($system, implode("\n", $lines), 2000, 0.3, true);
         if (!empty($chat['ok'])) {
             $raw = (string) ($chat['text'] ?? '');
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded)) {
-                if (isset($decoded['findings']) && is_array($decoded['findings'])) {
-                    $decoded = $decoded['findings'];
-                }
-                if (array_is_list($decoded) && $decoded !== [] && is_array($decoded[0] ?? null)) {
-                    $suggestionItems = $decoded;
-                } else {
-                    $suggestion = $raw;
-                }
+            $clean = trim((string) preg_replace('~^```(?:json)?\s*|\s*```$~i', '', trim($raw)));
+            $decoded = json_decode($clean, true);
+            $items = insights_extract_suggestions($decoded);
+            if ($items !== []) {
+                $suggestionItems = $items;
             } else {
                 $suggestion = $raw;
             }
@@ -128,31 +150,60 @@ render_head('Insights');
         <button type="submit" name="action" value="suggest" class="primary">Ask AI for rule suggestions</button>
     </form>
 
-    <?php if ($suggestionItems !== []): ?>
-        <h2>Suggestions <span class="hint">(AI-generated — review against the code before acting)</span></h2>
-        <ul class="findings">
-            <?php foreach ($suggestionItems as $s): ?>
-                <?php
-                $kind = ai_scrub_vendor(html_entity_decode((string) ($s['kind'] ?? 'suggestion'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                $title = ai_scrub_vendor(html_entity_decode((string) ($s['title'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                $why = ai_scrub_vendor(html_entity_decode((string) ($s['why'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                $rule = ai_scrub_vendor(html_entity_decode((string) ($s['rule'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                ?>
-                <li class="finding sev-info">
-                    <div class="f-head">
-                        <span class="badge sev-info"><?= e($kind) ?></span>
-                        <span><?= e($title) ?></span>
-                    </div>
-                    <?php if ($why !== ''): ?><div class="f-detail"><?= e($why) ?></div><?php endif; ?>
-                    <?php if ($rule !== ''): ?><div class="f-fix"><strong>Rule: </strong><?= e($rule) ?></div><?php endif; ?>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php elseif ($suggestion !== ''): ?>
-        <h2>Suggestions</h2>
-        <pre class="mono"><?= e($suggestion) ?></pre>
+    <?php if ($suggestionItems !== [] || $suggestion !== ''): ?>
+        <div class="suggest-head">
+            <h2>Suggestions <span class="hint">(AI-generated — review against the code before acting)</span></h2>
+            <button type="button" class="finding-copy" id="copy-suggestions" title="Copy suggestions" aria-label="Copy suggestions">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            </button>
+        </div>
+        <div id="suggestions-output">
+            <?php if ($suggestionItems !== []): ?>
+                <ul class="findings">
+                    <?php foreach ($suggestionItems as $s): ?>
+                        <?php
+                        $kind = ai_scrub_vendor(html_entity_decode((string) ($s['kind'] ?? 'suggestion'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                        $title = ai_scrub_vendor(html_entity_decode((string) ($s['title'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                        $why = ai_scrub_vendor(html_entity_decode((string) ($s['why'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                        $rule = ai_scrub_vendor(html_entity_decode((string) ($s['rule'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                        ?>
+                        <li class="finding sev-info">
+                            <div class="f-head">
+                                <span class="badge sev-info"><?= e($kind) ?></span>
+                                <span><?= e($title) ?></span>
+                            </div>
+                            <?php if ($why !== ''): ?><div class="f-detail"><?= e($why) ?></div><?php endif; ?>
+                            <?php if ($rule !== ''): ?><div class="f-fix"><strong>Rule: </strong><?= e($rule) ?></div><?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <pre class="mono"><?= e($suggestion) ?></pre>
+            <?php endif; ?>
+        </div>
     <?php endif; ?>
 
     <p><a href="admin.php">Back to admin</a></p>
 </section>
+<script nonce="<?= e(csp_nonce()) ?>">
+(function () {
+    var btn = document.getElementById('copy-suggestions');
+    var output = document.getElementById('suggestions-output');
+    if (!btn || !output) return;
+    var original = btn.innerHTML;
+    btn.addEventListener('click', function () {
+        var text = (output.innerText || output.textContent || '').trim();
+        var done = function (ok) {
+            btn.textContent = ok ? '✓' : '✗';
+            btn.title = ok ? 'Copied' : 'Copy failed';
+            setTimeout(function () { btn.innerHTML = original; btn.title = 'Copy suggestions'; }, 1200);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+        } else {
+            done(false);
+        }
+    });
+})();
+</script>
 <?php render_foot(); ?>

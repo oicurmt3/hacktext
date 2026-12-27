@@ -420,3 +420,7 @@ a.buynow-button:hover, button.buynow-button:hover { background: var(--brand-stro
 .discovery-pages { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 4px; }
 .discovery-pages li { overflow-wrap: anywhere; }
 .discovery-pages code { font-size: 12.5px; }
+.suggest-head { display: flex; align-items: flex-start; gap: 10px; }
+.suggest-head h2 { margin-right: auto; }
+.suggest-head .finding-copy { margin-left: 0; flex: 0 0 auto; }
+pre.mono { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
