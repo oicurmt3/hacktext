@@ -381,3 +381,17 @@ button.secondary:hover { background: var(--border); }
 /* Audit checklist score chips */
 .score-chip { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text); white-space: nowrap; }
 .score-chip.score-none { background: transparent; border: 1px solid var(--border); color: var(--muted); font-weight: 500; }
+
+/* Report charts (Chart.js) */
+.report-charts { margin: 22px 0 26px; }
+.report-charts h2 { margin: 0 0 12px; }
+.charts-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.chart-card { margin: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; min-width: 0; }
+.chart-card figcaption { margin-bottom: 8px; }
+.chart-card h3 { margin: 0 0 2px; font-size: 15px; }
+.chart-hint { margin: 0; font-size: 12px; }
+.chart-doughnut-wrap { position: relative; height: 250px; }
+.chart-radar-wrap { position: relative; height: 300px; }
+.chart-bar-wrap { position: relative; height: 180px; }
+.chart-line-wrap { position: relative; height: 200px; }
+.chart-card canvas { max-width: 100%; }

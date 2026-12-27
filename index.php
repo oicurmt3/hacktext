@@ -115,4 +115,6 @@ render_head('Scanner');
 <script nonce="<?= e(csp_nonce()) ?>">
 window.HACKTEXT = { aiAvailable: <?= $aiAvailable ? 'true' : 'false' ?> };
 </script>
+<script src="<?= e(asset('vendor/chart.umd.min.js')) ?>" defer></script>
+<script src="<?= e(asset('report-charts.js')) ?>" defer></script>
 <?php render_foot(); ?>

@@ -53,6 +53,7 @@
     }
 
     function clearReport() {
+        if (window.HTReportCharts) window.HTReportCharts.destroy();
         report.replaceChildren();
     }
 
@@ -252,6 +253,10 @@
 
         if (data.blocked) report.append(renderBlocked(data.blocked));
         report.append(renderScore(data));
+        if (window.HTReportCharts) {
+            const charts = window.HTReportCharts.build(data, { history: localHistoryLoad() });
+            if (charts) report.append(charts);
+        }
         report.append(renderTarget(data));
         report.append(renderGroups(data.groups));
         if (data.quality) report.append(renderQuality(data.quality));
@@ -544,8 +549,8 @@
             if (!data) {
                 showError('The scanner returned an unreadable response.');
             } else {
-                render(data);
                 if (data.ok) addLocalHistory(data);
+                render(data);
             }
         } catch (err) {
             showError('Could not reach the scanner: ' + err.message);

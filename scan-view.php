@@ -102,6 +102,7 @@ render_head('Scan — ' . (string) ($target['url'] ?? 'report'));
         <button type="button" class="secondary" id="pdf-button">Export PDF</button>
         <button type="button" class="secondary" id="share-button" title="Share this report with a question that asks for verification">Share</button>
     </div>
+    <div id="scan-chart-mount"></div>
     <?php if (!empty($entry['meta']['note'])): ?>
         <p class="note"><?= e((string) $entry['meta']['note']) ?></p>
     <?php endif; ?>
@@ -148,5 +149,7 @@ render_head('Scan — ' . (string) ($target['url'] ?? 'report'));
     <p><a href="scans.php">All scans</a></p>
 </section>
 <script type="application/json" id="scan-report-data"><?= (string) json_encode($entry, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<script src="<?= e(asset('vendor/chart.umd.min.js')) ?>" defer></script>
+<script src="<?= e(asset('report-charts.js')) ?>" defer></script>
 <?php $GLOBALS['page_script'] = 'scan-view.js'; ?>
 <?php render_foot(); ?>

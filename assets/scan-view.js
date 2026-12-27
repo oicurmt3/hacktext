@@ -13,6 +13,14 @@
     try { data = JSON.parse(dataEl.textContent || ''); } catch (e) { data = null; }
     if (!data) return;
 
+    if (window.HTReportCharts) {
+        const mount = document.getElementById('scan-chart-mount');
+        if (mount) {
+            const charts = window.HTReportCharts.build(data, {});
+            if (charts) mount.append(charts);
+        }
+    }
+
     function flashText(btn, text) {
         const original = btn.innerHTML;
         btn.textContent = text;

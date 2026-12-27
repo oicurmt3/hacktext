@@ -49,6 +49,14 @@ History is stored **only in this browser** (localStorage). The server keeps an
 admin-only archive of all scans in `data/history.json` (blocked by
 `data/.htaccess` and git-ignored) for review and rule-learning (`insights.php`).
 
+## Charts
+
+Each report opens with a **Visual overview** drawn with Chart.js (bundled
+locally in `assets/vendor/`, so no CDN request): a score doughnut showing where
+points were lost by severity, a radar chart of points lost per findings group,
+and site-quality bars by area. With two or more scans in this browser's history
+a score-history line chart appears too. The admin scan view shows the same charts.
+
 ## Site quality
 
 A separate **Site quality** section reports accessibility basics (alt text, labels, lang,
