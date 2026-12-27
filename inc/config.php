@@ -46,6 +46,10 @@ $config = [
     'login_lockout_minutes' => 15,   // lockout window in minutes
     'admin_idle_minutes'  => 30,     // admin session auto-logout after inactivity
     'free_scan_lock'      => true,   // remember a claimed free scan by hashed IP + device token
+    'crawl_max_pages'     => 60,     // same-site pages per scan (including the scanned page)
+    'crawl_max_depth'     => 3,      // link depth followed by the same-site crawl
+    'crawl_max_queue'     => 500,    // pending links kept while crawling
+    'crawl_timeout_seconds' => 120,  // stop crawling after this many seconds
 
     // Portable Mozilla CA bundle; PHP on Windows often has none, so HTTPS
     // fails without it. Used for both the target scan and the DeepSeek call.

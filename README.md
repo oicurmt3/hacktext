@@ -37,7 +37,7 @@ most places - the UI makes you confirm you have permission before every scan.
   marker, and SQL-injection using only a single quote and error observation.
 - **Site discovery (informational)** - subdomains from public Certificate
   Transparency logs plus a short DNS probe list, and a same-site crawl of up to
-  8 pages (depth 2). Shown in its own Site discovery section, not scored, and
+  60 pages (depth 3). Shown in its own Site discovery section, not scored, and
   included in the normal scan at no extra credit cost.
 
 ## Copy report & history

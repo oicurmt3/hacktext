@@ -57,7 +57,7 @@ render_head('Privacy policy');
         <li>To find related pages, it looks up your domain’s public Certificate
             Transparency records (via Cert Spotter, with crt.sh as a fallback), probes a
             short list of common subdomain names in DNS, and fetches same-site links
-            found on the submitted page (up to 8 pages, depth 2). The discovered
+            found on the submitted page (up to 60 pages, depth 3). The discovered
             subdomains and crawled pages are stored with the scan result and shown in
             the Site discovery section.</li>
         <li>If you leave <strong>AI analysis</strong> enabled, a sanitised summary of

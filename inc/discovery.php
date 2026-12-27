@@ -280,10 +280,10 @@ function discovery_crawl(array $ctx): array
             $out['error'] = 'No registrable domain to crawl.';
         return $out;
     }
-    $maxPages = 8;
-    $maxDepth = 2;
-    $maxQueue = 80;
-    $deadline = microtime(true) + 45;
+    $maxPages = max(1, (int) cfg('crawl_max_pages', 60));
+    $maxDepth = max(0, (int) cfg('crawl_max_depth', 3));
+    $maxQueue = max(1, (int) cfg('crawl_max_queue', 500));
+    $deadline = microtime(true) + max(5, (int) cfg('crawl_timeout_seconds', 120));
     $titleOf = static function (string $html): string {
         $doc = html_doc($html);
         if ($doc === null) {
