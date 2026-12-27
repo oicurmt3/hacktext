@@ -21,6 +21,63 @@ function okf(string $title, string $detail = ''): array
     return finding('ok', $title, $detail, '');
 }
 
+/**
+ * Plain-language "this might be a false positive" notes for findings that rely
+ * on what can be seen from outside. Shown in the UI and in the text/PDF report.
+ */
+function add_finding_caveats(array $groups): array
+{
+    $exact = [
+        'Login form has no visible CAPTCHA' => "No CAPTCHA in the page does not mean the login is unprotected. Rate limiting and lockouts happen on the server, where the scanner can't see them.",
+        'File upload form present' => "The scanner can't see server-side checks (file type, size, renaming) — you may already have them. This is a reminder to check, not proof something is wrong.",
+        'Form(s) without a visible CSRF token' => "The scanner only looks for a hidden token field. Some sites protect forms another way (cookies, headers or server-side checks), so this could be a false alarm.",
+        'No privacy-policy link found' => "The link may be added by JavaScript or live at a common path like /privacy. Check your site before treating this as missing.",
+        'Trackers present with no consent platform' => "A consent tool may load in a way the scanner can't see (from another script or domain). Confirm before adding one.",
+        'Session cookie set with no login form' => "This can be normal — a session may be started for forms, a cart or a CMS. Check whether your site needs it.",
+        'No admin entry point visible' => "This only means no admin/login link appeared in this page's HTML. Hidden admin pages or server-side rules may protect one the scanner can't see.",
+        'No tracking scripts detected' => "This only checks script file names. Trackers loaded from other domains or with different names may be missed.",
+        'No known third-party trackers detected' => "This only looks for common tracker domains in the page. Trackers loaded another way may be missed.",
+        'No obvious fingerprinting' => "This only looks for common patterns in inline scripts. Fingerprinting can also happen in external code the scanner can't inspect.",
+        'No CORS headers (same-origin by default)' => "This only checks this page's response. Other URLs (like APIs) may have their own CORS settings.",
+        'No query parameters to test' => "This is a scanner limitation, not a problem with your site.",
+        'Responses differ between requests' => "Pages can change for harmless reasons (time, nonces, A/B tests), so findings from this scan may be less reliable.",
+        'No security.txt' => "The scanner only looked at /.well-known/security.txt and /security.txt. The file could still exist elsewhere.",
+        'No CAA record' => "DNS answers can be cached — if you just added one, wait a little and re-scan.",
+        'No SPF record' => "DNS answers can be cached — if you just added one, wait a little and re-scan.",
+        'No DMARC record' => "DNS answers can be cached — if you just added one, wait a little and re-scan.",
+        'No obvious injection reflection or SQL errors' => "Only the URL parameters were tested (not forms or headers), so this does not prove the site is free of injection bugs.",
+        'No inline scripts or event handlers' => "This only sees the HTML as sent. Scripts and handlers added by external JavaScript at run time are not visible.",
+        'No third-party resource hosts' => "This only checks a list of common CDN and font hosts; other third-party hosts could exist.",
+    ];
+    $prefixes = [
+        'Open port ' => "The scanner can only test from where it runs. On shared hosting the service may belong to the host, and a port reachable here may be blocked from the internet.",
+        'Input reflected for parameter' => "Echoing a test value back can be harmless. A developer should confirm whether the input is properly escaped.",
+        'Possible SQL injection' => "The database error after a quote is a strong hint, but it can have other causes. Confirm before treating it as exploitable.",
+    ];
+
+    foreach ($groups as $gi => $group) {
+        foreach (($group['findings'] ?? []) as $fi => $f) {
+            if (!is_array($f) || !empty($f['caveat'])) {
+                continue;
+            }
+            $title = (string) ($f['title'] ?? '');
+            $text = $exact[$title] ?? '';
+            if ($text === '') {
+                foreach ($prefixes as $prefix => $caveat) {
+                    if (str_starts_with($title, $prefix)) {
+                        $text = $caveat;
+                        break;
+                    }
+                }
+            }
+            if ($text !== '') {
+                $groups[$gi]['findings'][$fi]['caveat'] = $text;
+            }
+        }
+    }
+    return $groups;
+}
+
 function scan_error(string $message): array
 {
     return ['ok' => false, 'error' => $message];
@@ -2475,6 +2532,8 @@ function run_scan(string $rawUrl, array $opts = []): array
         $groups = ['reliability' => ['title' => 'Scan reliability', 'findings' => check_bot_block($ctx)]] + $groups;
     }
 
+    $groups = add_finding_caveats($groups);
+
     $counts = ['high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0, 'ok' => 0];
     foreach ($groups as $group) {
         foreach ($group['findings'] as $f) {
@@ -2611,6 +2670,8 @@ function run_snapshot_scan(array $snap, array $opts = []): array
     if ($blocked !== null) {
         $groups = ['reliability' => ['title' => 'Scan reliability', 'findings' => check_bot_block($ctx)]] + $groups;
     }
+
+    $groups = add_finding_caveats($groups);
 
     $counts = ['high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0, 'ok' => 0];
     foreach ($groups as $group) {

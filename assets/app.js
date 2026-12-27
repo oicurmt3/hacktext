@@ -121,6 +121,12 @@
         head.append(el('span', null, f.title));
         li.append(head);
         if (f.detail) li.append(el('div', 'f-detail', f.detail));
+        if (f.caveat) {
+            const caveat = el('div', 'f-caveat');
+            caveat.append(el('strong', null, 'Could be a false positive: '));
+            caveat.append(document.createTextNode(f.caveat));
+            li.append(caveat);
+        }
         if (f.fix) {
             const fix = el('div', 'f-fix');
             fix.append(el('strong', null, 'Fix: '));
@@ -146,6 +152,7 @@
     function renderGroups(groups) {
         const wrap = el('div', null);
         wrap.append(el('h2', null, 'Findings'));
+        wrap.append(el('p', 'hint scan-caveat', 'HackText can only see what a website sends a visitor\'s browser. Server-side protections (such as rate limiting, validation or firewall rules) are invisible from outside, so a finding may be a false positive. Treat the results as pointers, not proof.'));
         groups.forEach(function (group) { wrap.append(renderGroup(group)); });
         return wrap;
     }
@@ -197,6 +204,7 @@
             section.append(el('p', 'ai-warn', 'AI analysis skipped: ' + (ai.error || 'unknown error')));
             return section;
         }
+        section.append(el('p', 'hint ai-caveat', 'The AI only knows what the scanner could see. Server-side protections it cannot see may already exist — treat its suggestions as things to check.'));
         if (ai.summary) section.append(el('p', 'ai-summary', ai.summary));
 
         function renderRisks(title, list) {
@@ -314,6 +322,7 @@
         L.push('HTTP status: ' + data.target.status);
         L.push('Score: ' + data.score + '/100 (grade ' + data.grade + ')');
         L.push('Findings: ' + data.counts.high + ' high, ' + data.counts.medium + ' medium, ' + data.counts.low + ' low, ' + data.counts.info + ' info');
+        L.push('Note: HackText only sees what a site sends to a browser. Server-side protections (rate limiting, validation, firewall rules) cannot be seen from outside, so a finding may be a false positive — treat results as pointers, not proof.');
         L.push('');
 
         data.groups.forEach(function (g) {
@@ -321,6 +330,7 @@
             g.findings.forEach(function (f) {
                 L.push('- [' + f.severity.toUpperCase() + '] ' + f.title);
                 if (f.detail) L.push('    ' + f.detail);
+                if (f.caveat) L.push('    Could be a false positive: ' + f.caveat);
                 if (f.fix) L.push('    Fix: ' + f.fix);
             });
             L.push('');
@@ -333,6 +343,7 @@
                 g.findings.forEach(function (f) {
                     L.push('- [' + f.severity.toUpperCase() + '] ' + f.title);
                     if (f.detail) L.push('    ' + f.detail);
+                    if (f.caveat) L.push('    Could be a false positive: ' + f.caveat);
                     if (f.fix) L.push('    Fix: ' + f.fix);
                 });
                 L.push('');
@@ -342,6 +353,7 @@
         const ai = data.ai;
         if (ai && ai.enabled && ai.ok) {
             L.push('[AI analysis]');
+            L.push('Note: the AI only knows what the scanner could see. Server-side protections it cannot see may already exist.');
             if (ai.summary) L.push(ai.summary);
             if (ai.security && ai.security.length) {
                 L.push('Security risks:');

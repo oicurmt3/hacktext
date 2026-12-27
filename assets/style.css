@@ -240,6 +240,9 @@ button.primary:disabled { opacity: 0.6; cursor: wait; }
 .f-detail { color: var(--text); margin-top: 6px; font-size: 14.5px; }
 .f-fix { margin-top: 6px; font-size: 14px; color: var(--muted); }
 .f-fix strong { color: var(--text); }
+.f-caveat { margin-top: 6px; font-size: 12.5px; color: var(--muted); border-left: 3px solid var(--border); padding-left: 8px; }
+.f-caveat strong { color: var(--text); }
+.scan-caveat, .ai-caveat { margin: 0 0 14px; }
 
 .ai { margin-top: 8px; }
 .ai-summary { margin-top: 0; }
