@@ -230,6 +230,8 @@ export function create3D(container, data, opts) {
     const shapeCentre = new THREE.Vector3(0, CENTER_Y, 0);
 
     rows.forEach(function (row, i) {
+        // A clean group (0 points lost) gets no ball, beam or label.
+        if (!(row.lost > 0)) return;
         const upper = i < k;
         const fi = upper ? i : i - k;
         const a = equator[fi];
