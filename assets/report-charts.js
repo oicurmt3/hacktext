@@ -477,7 +477,7 @@
             threeBtn.disabled = true;
             stage.hidden = false;
             try {
-                if (!chart3dModule) chart3dModule = await import('./report-3d.js');
+                if (!chart3dModule) chart3dModule = await import('./report-3d.js?v=' + Date.now());
                 chart3d = chart3dModule.create3D(stage, data, {});
                 if (chart3d) {
                     threeBtn.textContent = 'Hide 3D';
