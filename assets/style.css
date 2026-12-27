@@ -231,6 +231,8 @@ button.primary:disabled { opacity: 0.6; cursor: wait; }
 .finding.sev-info { background: var(--info-bg); }
 .finding.sev-ok { background: var(--ok-bg); border-color: var(--ok); }
 .f-head { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.finding-copy { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 3px 5px; cursor: pointer; line-height: 1; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); }
+.finding-copy:hover { color: var(--text); border-color: var(--border); background: var(--surface-2); }
 .badge { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; color: #fff; }
 .badge.sev-high { background: var(--high); }
 .badge.sev-medium { background: var(--medium); }

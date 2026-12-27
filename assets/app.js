@@ -114,11 +114,35 @@
         return wrap;
     }
 
+    function findingCopyText(f) {
+        const lines = ['[' + (SEV_LABEL[f.severity] || f.severity) + '] ' + f.title];
+        if (f.detail) lines.push(f.detail);
+        if (f.caveat) lines.push('Could be a false positive: ' + f.caveat);
+        if (f.fix) lines.push('Fix: ' + f.fix);
+        return lines.join('\n');
+    }
+
+    function findingCopyButton(f) {
+        const btn = el('button', 'finding-copy');
+        btn.type = 'button';
+        btn.title = 'Copy this finding';
+        btn.setAttribute('aria-label', 'Copy finding: ' + f.title);
+        btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+        btn.addEventListener('click', async function (e) {
+            e.stopPropagation();
+            const ok = await copyText(findingCopyText(f));
+            btn.textContent = ok ? '✓' : '✗';
+            setTimeout(function () { btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>'; }, 1200);
+        });
+        return btn;
+    }
+
     function renderFinding(f) {
         const li = el('li', 'finding sev-' + f.severity);
         const head = el('div', 'f-head');
         head.append(el('span', 'badge sev-' + f.severity, SEV_LABEL[f.severity] || f.severity));
         head.append(el('span', null, f.title));
+        head.append(findingCopyButton(f));
         li.append(head);
         if (f.detail) li.append(el('div', 'f-detail', f.detail));
         if (f.caveat) {
@@ -225,6 +249,7 @@
                 const head = el('div', 'f-head');
                 head.append(el('span', 'badge sev-' + r.severity, SEV_LABEL[r.severity] || r.severity));
                 head.append(el('span', null, aiClean(r.title)));
+                head.append(findingCopyButton(r));
                 li.append(head);
                 if (r.detail) li.append(el('div', 'f-detail', aiClean(r.detail)));
                 if (r.fix) {
