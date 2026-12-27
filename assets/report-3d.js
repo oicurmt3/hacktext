@@ -112,11 +112,6 @@ export function create3D(container, data, opts) {
     tooltip.hidden = true;
     container.append(tooltip);
 
-    const hint = document.createElement('p');
-    hint.className = 'hint chart3d-hint';
-    hint.textContent = 'Drag to rotate · scroll or pinch to zoom · ball colour = points lost (green → red)';
-    container.append(hint);
-
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 300);

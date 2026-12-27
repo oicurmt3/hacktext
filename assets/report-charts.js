@@ -153,7 +153,7 @@
             ? scoreRows.map(function (r) { return sevColor[r.sev]; })
             : [C.ok];
 
-        const scoreCard = makeCard('Where the points went', 'Points lost per severity — high 15 · medium 8 · low 3 · info 1 per finding.');
+        const scoreCard = makeCard('Where the points went');
         scoreCard.classList.add('chart-card-score');
         const doughnutWrap = document.createElement('div');
         doughnutWrap.className = 'chart-doughnut-wrap';
@@ -229,7 +229,7 @@
         const rValues = groupRows.map(function (r) { return r.lost; });
         const rMax = Math.max.apply(null, rValues.concat([15]));
 
-        const radarCard = makeCard('Risk hotspots by category', 'Points lost per findings group — a bigger spike means more to fix there.');
+        const radarCard = makeCard('Risk hotspots by category');
         const radarWrap = document.createElement('div');
         radarWrap.className = 'chart-radar-wrap';
         const rCanvas = makeCanvas('chart-radar', 'Radar chart of points lost by category: '
