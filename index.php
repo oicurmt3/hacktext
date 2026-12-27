@@ -77,16 +77,16 @@ render_head('Scanner');
             <span>I own this site, or I have explicit permission to test it.</span>
         </label>
 
-        <?php if (!$access['unlimited']): ?>
-            <p class="access-status" id="access-status">
-                <?php if ($access['remaining'] > 0): ?>
-                    <?= (int) $access['remaining'] ?> scan<?= $access['remaining'] === 1 ? '' : 's' ?> remaining.
-                    <a href="pay.php">Buy 10 for $10</a>
-                <?php else: ?>
-                    No scans left. <a href="pay.php">Buy 10 scans for $10</a>
-                <?php endif; ?>
-            </p>
-        <?php endif; ?>
+        <p class="access-status" id="access-status">
+            <?php if ($access['unlimited']): ?>
+                Admin — unlimited scans.
+            <?php elseif ($access['remaining'] > 0): ?>
+                <?= (int) $access['remaining'] ?> scan<?= $access['remaining'] === 1 ? '' : 's' ?> remaining.
+                <a href="pay.php">Buy 10 for $10</a>
+            <?php else: ?>
+                No scans left. <a href="pay.php">Buy 10 scans for $10</a>
+            <?php endif; ?>
+        </p>
 
         <button type="submit" id="scan-button" class="primary">Scan</button>
     </form>
