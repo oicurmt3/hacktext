@@ -35,7 +35,8 @@ render_head('Privacy policy');
             reopen your scans. Clear it any time with the "Clear history" button.</li>
         <li>Each scan is also kept in a private, admin-only archive on the server so
             the site owner can review results and improve the scanner's rules. It is
-            not shown to other visitors.</li>
+            not shown to other visitors. The archive keeps the latest 500 scans;
+            older entries drop off.</li>
         <li>Errors on the server (a failed scan, an invalid snapshot, a PHP warning or a
             browser error) are logged with the time and a little context — never passwords
             or tokens — so problems can be diagnosed. The error log keeps the last 500

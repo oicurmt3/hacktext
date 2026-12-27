@@ -50,7 +50,18 @@ function admin_authed(): bool
     if (!admin_enabled()) {
         return true;
     }
-    return !empty($_SESSION['hacktext_authed']);
+    if (empty($_SESSION['hacktext_authed'])) {
+        return false;
+    }
+    // Auto-log-out an admin session after a period of inactivity.
+    $idleMinutes = (int) cfg('admin_idle_minutes', 30);
+    $last = (int) ($_SESSION['hacktext_last'] ?? 0);
+    if ($idleMinutes > 0 && $last > 0 && time() - $last > $idleMinutes * 60) {
+        unset($_SESSION['hacktext_authed'], $_SESSION['hacktext_last']);
+        return false;
+    }
+    $_SESSION['hacktext_last'] = time();
+    return true;
 }
 
 /** Constant-time password check. */
@@ -67,6 +78,7 @@ function admin_login(string $password): bool
         return false;
     }
     $_SESSION['hacktext_authed'] = true;
+    $_SESSION['hacktext_last'] = time();
     session_regenerate_id(true);
     return true;
 }
@@ -184,7 +196,7 @@ function render_head(string $title): void
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="<?= e($appName) ?>">
 <title><?= e($title) ?> · <?= e($appName) ?></title>
-<meta name="description" content="Security and privacy scanner for sites you own. Checks HTTPS, headers, cookies, exposed files and trackers, and asks a DeepSeek AI for a second opinion. Results are kept in a private server-side history.">
+<meta name="description" content="Security and privacy scanner for sites you own. Checks HTTPS, headers, cookies, exposed files and trackers, with optional DeepSeek AI analysis.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
 <link rel="stylesheet" href="<?= e(asset('style.css')) ?>">
 </head>

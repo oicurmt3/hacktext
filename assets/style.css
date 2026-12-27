@@ -154,6 +154,7 @@ details > summary { cursor: pointer; font-weight: 600; }
 .option { display: flex; gap: 10px; align-items: flex-start; }
 .option input { margin-top: 3px; }
 .option .warn { color: var(--medium); display: block; }
+.option-hint { margin: -8px 0 0 24px; font-size: 12.5px; }
 .option.confirm { font-weight: 600; }
 
 .hint { color: var(--muted); font-size: 13.5px; margin: 4px 0 0; }

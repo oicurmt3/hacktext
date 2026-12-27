@@ -44,6 +44,7 @@ $config = [
     'block_private_ips'   => false,  // when true (live server), refuse private/loopback targets
     'login_max_attempts'  => 5,      // failed logins before lockout
     'login_lockout_minutes' => 15,   // lockout window in minutes
+    'admin_idle_minutes'  => 30,     // admin session auto-logout after inactivity
 
     // Portable Mozilla CA bundle; PHP on Windows often has none, so HTTPS
     // fails without it. Used for both the target scan and the DeepSeek call.
