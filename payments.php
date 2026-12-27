@@ -125,6 +125,12 @@ render_head('Payment settings');
     <?php if ($paypalNotice === 'dismissed'): ?><p class="notice">Pending payment dismissed.</p><?php endif; ?>
     <?php if ($error !== ''): ?><p class="error-inline" role="alert"><?= e($error) ?></p><?php endif; ?>
 
+    <?php $stripeOpen = (string) ($_POST['action'] ?? '') === 'save_stripe' && $error !== ''; ?>
+    <label class="option">
+        <input type="checkbox" id="show-stripe-settings" aria-controls="stripe-settings"<?= $stripeOpen ? ' checked' : '' ?>>
+        <span>Show Stripe settings</span>
+    </label>
+    <div id="stripe-settings"<?= $stripeOpen ? '' : ' hidden' ?>>
     <h2>Stripe Checkout</h2>
     <p>
         <?php if ($live): ?>
@@ -189,6 +195,7 @@ render_head('Payment settings');
         <?php endif; ?>
         After saving, the Buy page uses these values immediately.
     </p>
+    </div>
 
     <h2>PayPal (manual confirmation)</h2>
     <p class="hint">No API keys or Stripe account needed. Put your PayPal.Me link here;
@@ -249,5 +256,14 @@ render_head('Payment settings');
     <?php endif; ?>
 
     <p><a href="admin.php">Back to admin</a></p>
+    <script nonce="<?= e(csp_nonce()) ?>">
+        (function () {
+            var toggle = document.getElementById('show-stripe-settings');
+            var box = document.getElementById('stripe-settings');
+            if (toggle && box) {
+                toggle.addEventListener('change', function () { box.hidden = !toggle.checked; });
+            }
+        })();
+    </script>
 </section>
 <?php render_foot(); ?>
