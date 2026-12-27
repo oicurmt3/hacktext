@@ -40,6 +40,7 @@
     if (!form) { return; } // not on the scanner page (e.g. the login page)
 
     const SEV_LABEL = { high: 'High', medium: 'Medium', low: 'Low', info: 'Info', ok: 'Pass' };
+    const SEV_POINTS = { high: 15, medium: 8, low: 3, info: 1 };
     let lastData = null;
     const T = window.HTReportTools;
 
@@ -186,7 +187,8 @@
         const h = el('h3');
         h.append(document.createTextNode(group.title));
         const issueCount = group.findings.filter(function (f) { return f.severity !== 'ok'; }).length;
-        h.append(el('span', 'group-count', issueCount + ' issue' + (issueCount === 1 ? '' : 's')));
+        const pts = group.findings.reduce(function (n, f) { return n + (SEV_POINTS[f.severity] || 0); }, 0);
+        h.append(el('span', 'group-count', issueCount + ' issue' + (issueCount === 1 ? '' : 's') + ' · ' + pts + ' pts'));
         section.append(h);
         const ul = el('ul', 'findings');
         group.findings.forEach(function (f) { ul.append(renderFinding(f)); });

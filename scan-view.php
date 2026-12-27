@@ -65,11 +65,23 @@ function sv_finding(array $f): void
     <?php
 }
 
+function sv_points(array $group): int
+{
+    $weights = ['high' => 15, 'medium' => 8, 'low' => 3, 'info' => 1];
+    $lost = 0;
+    foreach (($group['findings'] ?? []) as $f) {
+        if (is_array($f)) {
+            $lost += $weights[(string) ($f['severity'] ?? '')] ?? 0;
+        }
+    }
+    return $lost;
+}
+
 function sv_groups(array $groups): void
 {
     foreach ($groups as $g) {
         ?>
-        <h2><?= e((string) ($g['title'] ?? '')) ?></h2>
+        <h2><?= e((string) ($g['title'] ?? '')) ?> <span class="group-count"><?= sv_points($g) ?> pts</span></h2>
         <ul class="findings">
             <?php foreach (($g['findings'] ?? []) as $f) {
                 if (is_array($f)) {

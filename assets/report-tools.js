@@ -5,7 +5,14 @@
  * helpers. Used by the scanner (app.js) and the admin scan view (scan-view.js).
  */
 (function () {
-    const SEV_LABEL = { high: 'High', medium: 'Medium', low: 'Low', info: 'Info', ok: 'Pass' };
+const SEV_LABEL = { high: 'High', medium: 'Medium', low: 'Low', info: 'Info', ok: 'Pass' };
+const SEV_POINTS = { high: 15, medium: 8, low: 3, info: 1 };
+
+function groupPoints(g) {
+    let lost = 0;
+    (g.findings || []).forEach(function (f) { lost += SEV_POINTS[f.severity] || 0; });
+    return lost;
+}
 
     // AI replies can name their own provider — show it neutrally as "AI".
     function aiClean(text) {
@@ -52,7 +59,7 @@
         L.push('');
 
         data.groups.forEach(function (g) {
-            L.push('[' + g.title + ']');
+            L.push('[' + g.title + ' — ' + groupPoints(g) + ' pts]');
             g.findings.forEach(function (f) {
                 L.push('- [' + f.severity.toUpperCase() + '] ' + f.title);
                 if (f.detail) L.push('    ' + f.detail);
@@ -65,7 +72,7 @@
         if (data.quality) {
             L.push('[Site quality] (' + data.quality.score + '/100, grade ' + data.quality.grade + ' — not counted in the security score)');
             data.quality.groups.forEach(function (g) {
-                L.push('[' + g.title + ']');
+                L.push('[' + g.title + ' — ' + groupPoints(g) + ' pts]');
                 g.findings.forEach(function (f) {
                     L.push('- [' + f.severity.toUpperCase() + '] ' + f.title);
                     if (f.detail) L.push('    ' + f.detail);

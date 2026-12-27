@@ -131,22 +131,6 @@
         stage.hidden = true;
         section.append(stage);
 
-        const legend = document.createElement('ul');
-        legend.className = 'chart3d-legend';
-        legend.hidden = true;
-        const legendLosts = data.groups.map(function (g) { return pointsLost(g.findings); });
-        const legendMax = Math.max.apply(null, legendLosts.concat([1]));
-        data.groups.forEach(function (g, gi) {
-            const li = document.createElement('li');
-            const dot = document.createElement('span');
-            dot.className = 'legend-dot';
-            const lt = Math.min(1, legendLosts[gi] / legendMax);
-            dot.style.background = 'hsl(' + (140 - 140 * lt) + ' 82% 58%)';
-            li.append(dot, document.createTextNode((SHORT_GROUP[g.title] || g.title) + ' — ' + legendLosts[gi] + ' pts'));
-            legend.append(li);
-        });
-        section.append(legend);
-
         const grid = document.createElement('div');
         grid.className = 'charts-grid';
         section.append(grid);
@@ -468,7 +452,6 @@
                 try { chart3d.destroy(); } catch (e) { /* ignore */ }
                 chart3d = null;
                 stage.hidden = true;
-                legend.hidden = true;
                 threeBtn.textContent = 'View in 3D';
                 return;
             }
@@ -479,10 +462,8 @@
                 chart3d = chart3dModule.create3D(stage, data, {});
                 if (chart3d) {
                     threeBtn.textContent = 'Hide 3D';
-                    legend.hidden = false;
                 } else {
                     stage.hidden = true;
-                    legend.hidden = true;
                     threeBtn.textContent = '3D unavailable';
                 }
             } catch (e) {
