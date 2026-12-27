@@ -268,11 +268,12 @@
     function updateAccess(access) {
         const box = document.getElementById('access-status');
         if (!box || !access) return;
-        box.replaceChildren();
         if (access.unlimited) {
-            box.textContent = 'Admin — unlimited scans.';
+            box.hidden = true;
             return;
         }
+        box.hidden = false;
+        box.replaceChildren();
         if (access.remaining > 0) {
             box.append(document.createTextNode(access.remaining + ' scan' + (access.remaining === 1 ? '' : 's') + ' remaining. '));
             const a = el('a', null, 'Buy 10 for $10');
