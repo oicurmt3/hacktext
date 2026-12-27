@@ -1,0 +1,134 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Admin-only view of one archived scan.
+ */
+
+require __DIR__ . '/inc/bootstrap.php';
+require __DIR__ . '/inc/history.php';
+
+require_admin();
+
+$id = (string) ($_GET['id'] ?? '');
+$entry = null;
+foreach (history_load() as $e) {
+    if ((string) ($e['id'] ?? '') === $id) {
+        $entry = $e;
+        break;
+    }
+}
+
+if ($entry === null) {
+    http_response_code(404);
+    render_head('Scan not found');
+    ?>
+    <section class="help">
+        <h1>Scan not found</h1>
+        <p><a href="scans.php">All scans</a></p>
+    </section>
+    <?php
+    render_foot();
+    exit;
+}
+
+function sv_sev_label(string $sev): string
+{
+    return ['high' => 'High', 'medium' => 'Medium', 'low' => 'Low', 'info' => 'Info', 'ok' => 'Pass'][$sev] ?? $sev;
+}
+
+function sv_finding(array $f): void
+{
+    $sev = (string) ($f['severity'] ?? 'info');
+    ?>
+    <li class="finding sev-<?= e($sev) ?>">
+        <div class="f-head">
+            <span class="badge sev-<?= e($sev) ?>"><?= e(sv_sev_label($sev)) ?></span>
+            <span><?= e((string) ($f['title'] ?? '')) ?></span>
+        </div>
+        <?php if (!empty($f['detail'])): ?><div class="f-detail"><?= e((string) $f['detail']) ?></div><?php endif; ?>
+        <?php if (!empty($f['caveat'])): ?><div class="f-caveat"><strong>Could be a false positive: </strong><?= e((string) $f['caveat']) ?></div><?php endif; ?>
+        <?php if (!empty($f['fix'])): ?><div class="f-fix"><strong>Fix: </strong><?= e((string) $f['fix']) ?></div><?php endif; ?>
+    </li>
+    <?php
+}
+
+function sv_groups(array $groups): void
+{
+    foreach ($groups as $g) {
+        ?>
+        <h2><?= e((string) ($g['title'] ?? '')) ?></h2>
+        <ul class="findings">
+            <?php foreach (($g['findings'] ?? []) as $f) {
+                if (is_array($f)) {
+                    sv_finding($f);
+                }
+            } ?>
+        </ul>
+        <?php
+    }
+}
+
+$counts = is_array($entry['counts'] ?? null) ? $entry['counts'] : [];
+$target = is_array($entry['target'] ?? null) ? $entry['target'] : [];
+$ts = (int) ($entry['ts'] ?? 0);
+
+render_head('Scan — ' . (string) ($target['url'] ?? 'report'));
+?>
+<section class="help">
+    <p><a href="scans.php">← All scans</a></p>
+    <h1>Scan report</h1>
+    <p class="hint"><?= e(date('j M Y, H:i', $ts)) ?> · <?= !empty($entry['snapshot']) ? 'Snapshot' : 'Live scan' ?> · score <?= (int) ($entry['score'] ?? 0) ?>/100 (grade <?= e((string) ($entry['grade'] ?? '')) ?>)</p>
+    <p><strong><?= e((string) ($target['url'] ?? '')) ?></strong>
+        <?php if (!empty($target['final_url']) && $target['final_url'] !== ($target['url'] ?? '')): ?>
+            → <?= e((string) $target['final_url']) ?>
+        <?php endif; ?>
+        <?php if (!empty($target['status'])): ?> · HTTP <?= (int) $target['status'] ?><?php endif; ?>
+    </p>
+    <p class="hint">Findings: <?= (int) ($counts['high'] ?? 0) ?> high · <?= (int) ($counts['medium'] ?? 0) ?> medium · <?= (int) ($counts['low'] ?? 0) ?> low · <?= (int) ($counts['info'] ?? 0) ?> info</p>
+    <?php if (!empty($entry['meta']['note'])): ?>
+        <p class="note"><?= e((string) $entry['meta']['note']) ?></p>
+    <?php endif; ?>
+
+    <?php sv_groups(is_array($entry['groups'] ?? null) ? $entry['groups'] : []); ?>
+
+    <?php if (!empty($entry['quality']['groups'])): ?>
+        <h2>Site quality — <?= (int) ($entry['quality']['score'] ?? 0) ?>/100 (grade <?= e((string) ($entry['quality']['grade'] ?? '')) ?>)</h2>
+        <?php sv_groups($entry['quality']['groups']); ?>
+    <?php endif; ?>
+
+    <?php $ai = $entry['ai'] ?? null; if (is_array($ai) && !empty($ai['enabled'])): ?>
+        <h2>AI analysis</h2>
+        <?php if (!empty($ai['ok'])): ?>
+            <?php if (!empty($ai['summary'])): ?><p class="ai-summary"><?= e((string) $ai['summary']) ?></p><?php endif; ?>
+            <?php foreach (['Security risks' => 'security', 'Privacy risks' => 'privacy'] as $label => $key): ?>
+                <?php if (!empty($ai[$key])): ?>
+                    <h3><?= e($label) ?></h3>
+                    <ul class="findings">
+                        <?php foreach ($ai[$key] as $r) {
+                            if (is_array($r)) {
+                                sv_finding($r);
+                            }
+                        } ?>
+                    </ul>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            <?php if (!empty($ai['recommendations'])): ?>
+                <h3>Recommendations</h3>
+                <ul class="reco">
+                    <?php foreach ($ai['recommendations'] as $r): ?><li><?= e((string) $r) ?></li><?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        <?php elseif (!empty($ai['error'])): ?>
+            <p class="ai-warn"><?= e((string) $ai['error']) ?></p>
+        <?php endif; ?>
+    <?php endif; ?>
+
+    <details>
+        <summary>Raw archive entry (JSON)</summary>
+        <pre class="mono"><?= e((string) json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?></pre>
+    </details>
+
+    <p><a href="scans.php">All scans</a></p>
+</section>
+<?php render_foot(); ?>

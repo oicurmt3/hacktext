@@ -185,6 +185,7 @@ function render_admin_nav(): void
     $current = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
     $links = [
         'admin.php' => 'Overview',
+        'scans.php' => 'All scans',
         'errors.php' => 'Errors',
         'insights.php' => 'Insights',
         'index.php' => 'Scanner',

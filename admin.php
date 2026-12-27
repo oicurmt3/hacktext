@@ -94,6 +94,7 @@ render_head('Admin');
     </ul>
 
     <p>
+        <a href="scans.php">All scans</a> ·
         <a href="errors.php">Errors &amp; notices</a> ·
         <a href="insights.php">Insights</a> ·
         <a href="index.php">Scanner</a> ·
