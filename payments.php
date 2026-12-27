@@ -2,11 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Admin Payments page — Stripe settings saved to the protected data/settings.json.
+ * Admin Payments page — Stripe and manual PayPal settings + PayPal claims.
  */
 
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/stripe.php';
+require __DIR__ . '/inc/paypal.php';
 
 require_admin();
 
@@ -60,22 +61,71 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
     }
 }
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'save_paypal') {
+    if (!csrf_verify(post_string('csrf', 128))) {
+        $error = 'Your session expired. Refresh the page and try again.';
+    } else {
+        $paypalEnabled = !empty($_POST['paypal_enabled']);
+        $paypalLink = trim(post_string('paypal_link', 500));
+        if ($paypalLink !== '' && !preg_match('~^https://(?:www\.)?(?:paypal\.me|paypal\.com)/\S+$~i', $paypalLink)) {
+            $error = 'Enter a PayPal link like https://paypal.me/yourname (https and a paypal.me or paypal.com address).';
+        } elseif ($paypalEnabled && $paypalLink === '') {
+            $error = 'Add your PayPal.Me link before enabling PayPal.';
+        } else {
+            $all = app_settings_load();
+            $all['paypal'] = ['enabled' => $paypalEnabled, 'link' => $paypalLink];
+            if (app_settings_save($all)) {
+                header('Location: payments.php?saved=1');
+                exit;
+            }
+            $error = 'Could not save data/settings.json — check that the data folder is writable.';
+        }
+    }
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+    && in_array(post_string('action', 20), ['paypal_approve', 'paypal_dismiss'], true)) {
+    if (!csrf_verify(post_string('csrf', 128))) {
+        $error = 'Your session expired. Refresh the page and try again.';
+    } else {
+        $act = post_string('action', 20);
+        $claimId = post_string('id', 80);
+        $ok = $act === 'paypal_approve' ? paypal_claim_approve($claimId) : paypal_claim_dismiss($claimId);
+        if ($ok) {
+            header('Location: payments.php?paypal=' . ($act === 'paypal_approve' ? 'approved' : 'dismissed'));
+            exit;
+        }
+        $error = 'That pending payment could not be found or was already handled.';
+    }
+}
+
 $st = stripe_settings();
 $live = stripe_configured() && !stripe_test_mode();
 $saved = isset($_GET['saved']);
+$pp = paypal_settings();
+$paypalNotice = (string) ($_GET['paypal'] ?? '');
 $priceValue = rtrim(rtrim(number_format($st['price_cents'] / 100, 2, '.', ''), '0'), '.');
 if ($priceValue === '') {
     $priceValue = '0';
 }
+$pending = array_values(array_filter(manual_payments_load(), static function ($c): bool {
+    return is_array($c) && ($c['status'] ?? '') === 'pending';
+}));
+usort($pending, static function (array $a, array $b): int {
+    return ((int) ($b['ts'] ?? 0)) <=> ((int) ($a['ts'] ?? 0));
+});
 
-render_head('Stripe settings');
+render_head('Payment settings');
 ?>
 <section class="help">
-    <h1>Payments — Stripe settings</h1>
+    <h1>Payments — Stripe &amp; PayPal settings</h1>
 
-    <?php if ($saved): ?><p class="notice">Stripe settings saved.</p><?php endif; ?>
+    <?php if ($saved): ?><p class="notice">Payment settings saved.</p><?php endif; ?>
+    <?php if ($paypalNotice === 'approved'): ?><p class="notice">Payment approved — the scans were added to the visitor.</p><?php endif; ?>
+    <?php if ($paypalNotice === 'dismissed'): ?><p class="notice">Pending payment dismissed.</p><?php endif; ?>
     <?php if ($error !== ''): ?><p class="error-inline" role="alert"><?= e($error) ?></p><?php endif; ?>
 
+    <h2>Stripe Checkout</h2>
     <p>
         <?php if ($live): ?>
             <strong>Status: LIVE.</strong> Stripe Checkout is taking real payments —
@@ -139,6 +189,64 @@ render_head('Stripe settings');
         <?php endif; ?>
         After saving, the Buy page uses these values immediately.
     </p>
+
+    <h2>PayPal (manual confirmation)</h2>
+    <p class="hint">No API keys or Stripe account needed. Put your PayPal.Me link here;
+        buyers pay through PayPal and include their reference code. When you see the money in
+        your PayPal account, approve the claim below and the scans are added.</p>
+
+    <form method="post" action="payments.php" class="scan-form">
+        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+        <input type="hidden" name="action" value="save_paypal">
+
+        <label class="option">
+            <input type="checkbox" id="paypal_enabled" name="paypal_enabled" value="1"<?= $pp['enabled'] ? ' checked' : '' ?>>
+            <span>Offer PayPal on the Buy page</span>
+        </label>
+
+        <div class="field">
+            <label for="paypal_link">PayPal.Me link</label>
+            <input type="url" id="paypal_link" name="paypal_link" value="<?= e($pp['link']) ?>" placeholder="https://paypal.me/yourname">
+            <small class="hint">Your PayPal.Me link (or a paypal.com payment link). This is shown to buyers —
+                never give HackText your PayPal password.</small>
+        </div>
+
+        <button type="submit" class="primary">Save PayPal settings</button>
+    </form>
+
+    <h2>Pending PayPal payments</h2>
+    <?php if (!$pending): ?>
+        <p class="hint">No pending PayPal claims.</p>
+    <?php else: ?>
+        <table class="scan-table">
+            <thead><tr><th>Claimed</th><th>Reference</th><th>Amount</th><th>Scans</th><th></th></tr></thead>
+            <tbody>
+            <?php foreach ($pending as $claim): ?>
+                <tr>
+                    <td><?= e(date('j M Y, H:i', (int) ($claim['ts'] ?? 0))) ?></td>
+                    <td><code><?= e((string) ($claim['ref'] ?? '')) ?></code></td>
+                    <td><?= e('$' . number_format(((int) ($claim['amount_cents'] ?? 0)) / 100, 2) . ' ' . strtoupper((string) ($claim['currency'] ?? ''))) ?></td>
+                    <td><?= (int) ($claim['credits'] ?? 0) ?></td>
+                    <td>
+                        <form method="post" action="payments.php" class="inline-form">
+                            <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                            <input type="hidden" name="action" value="paypal_approve">
+                            <input type="hidden" name="id" value="<?= e((string) ($claim['id'] ?? '')) ?>">
+                            <button type="submit" class="primary">Approve — add scans</button>
+                        </form>
+                        <form method="post" action="payments.php" class="inline-form">
+                            <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                            <input type="hidden" name="action" value="paypal_dismiss">
+                            <input type="hidden" name="id" value="<?= e((string) ($claim['id'] ?? '')) ?>">
+                            <button type="submit" class="secondary">Dismiss</button>
+                        </form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        <p class="hint">Approve only after you have checked the payment arrived in your PayPal account.</p>
+    <?php endif; ?>
 
     <p><a href="admin.php">Back to admin</a></p>
 </section>

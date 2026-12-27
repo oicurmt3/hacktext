@@ -75,6 +75,12 @@ $config = [
         'currency' => 'aud',
         'credits' => 10,
     ],
+
+    // Manual PayPal option (set the PayPal.Me link in Admin → Payments).
+    'paypal'      => [
+        'enabled' => false,
+        'link' => '',
+    ],
 ];
 
 $local = __DIR__ . '/config.local.php';

@@ -137,6 +137,15 @@ If no Stripe secret key is saved (or the dummy-test toggle is on), `pay.php`
 uses a **dummy checkout** (`pay-test.php`) that simulates a successful payment —
 no money is charged. Save a real key with the toggle off to switch to live Checkout.
 
+### PayPal (manual confirmation)
+
+Admin → Payments also has a PayPal option: enter a PayPal.Me link and tick
+“Offer PayPal on the Buy page”. Buyers pay through PayPal using the reference
+code shown on the Buy page, then click “I’ve sent the payment”. The claim waits
+in **Pending PayPal payments** in admin — after checking the money arrived in
+PayPal, click **Approve — add scans** and the configured number of scans is
+added to that visitor. No PayPal API keys are needed.
+
 ## Configuration
 
 Secrets are read server-side from `~/.dsh/.env` and are never printed or sent

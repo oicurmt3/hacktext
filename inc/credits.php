@@ -111,6 +111,39 @@ function visitor_update(callable $fn): mixed
     return $result;
 }
 
+/** Add credits to a specific visitor id (used when an admin approves a manual payment). */
+function visitor_add_credits_for(string $visitorId, int $credits): bool
+{
+    if ($credits <= 0 || !preg_match('~^[a-f0-9]{32}$~', $visitorId)) {
+        return false;
+    }
+    $file = ht_visitors_file();
+    $dir = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $fp = @fopen($file, 'c+');
+    if ($fp === false) {
+        return false;
+    }
+    flock($fp, LOCK_EX);
+    $all = json_decode((string) stream_get_contents($fp), true);
+    if (!is_array($all)) {
+        $all = [];
+    }
+    $rec = array_merge(visitor_default_record(), is_array($all[$visitorId] ?? null) ? $all[$visitorId] : []);
+    $rec['credits'] = (int) ($rec['credits'] ?? 0) + $credits;
+    $rec['last_seen'] = time();
+    $all[$visitorId] = $rec;
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, (string) json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    fflush($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    return true;
+}
+
 /** Unlimited if a logged-in admin (and the admin password is configured). */
 function visitor_is_admin(): bool
 {
