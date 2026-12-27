@@ -60,9 +60,10 @@ A **View in 3D** button lazy-loads a Three.js "pentagonal bipyramid" (bundled in
 `assets/vendor/three/`): two five-sided pyramids sharing a pentagonal equator —
 10 opaque, powder-coated metal triangular faces, one per findings group (adapts
 if a scan has fewer groups). Each face is painted its group's score colour on a
-green → amber → red ramp by points lost (the score weight); a glowing ball sits
-on every face with matching colour and size. Plus a starfield and a name/points
-label per ball. Drag to orbit, scroll or pinch to zoom, hover for details.
+green → amber → red ramp by points lost (the score weight); a solid painted ball
+sits on every face with matching colour and size, plus a name/points label
+badge. Everything is opaque (no glow, no transparency). Drag to orbit, scroll
+or pinch to zoom, hover for details.
 Nothing 3D is loaded until clicked.
 
 ## Site quality

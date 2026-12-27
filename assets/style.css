@@ -400,10 +400,10 @@ button.secondary:hover { background: var(--border); }
 /* Three.js 3D risk terrain */
 .charts-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .charts-head h2 { margin: 0; }
-.chart3d-mount { position: relative; height: 480px; overflow: hidden; border: 1px solid rgba(45, 212, 191, 0.35); border-radius: var(--radius); background: radial-gradient(120% 110% at 30% 15%, #123247 0%, #07131f 48%, #020509 100%); box-shadow: inset 0 0 60px rgba(45, 212, 191, 0.08); margin-bottom: 16px; }
+.chart3d-mount { position: relative; height: 480px; overflow: hidden; border: 1px solid #2f5b66; border-radius: var(--radius); background: #07141c; margin-bottom: 16px; }
 .chart3d-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .chart3d-canvas:active { cursor: grabbing; }
-.chart3d-tooltip { position: absolute; z-index: 5; max-width: 280px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
-.chart3d-hint { position: absolute; left: 12px; bottom: 8px; margin: 0; pointer-events: none; color: rgba(190, 230, 255, 0.68); }
+.chart3d-tooltip { position: absolute; z-index: 5; max-width: 280px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; pointer-events: none; }
+.chart3d-hint { position: absolute; left: 12px; bottom: 8px; margin: 0; pointer-events: none; color: #b8d6e3; }
 .history-filter-label { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 .history-filter { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
