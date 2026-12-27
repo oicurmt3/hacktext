@@ -101,6 +101,7 @@ render_head('Scanner');
 
 <section id="history" class="history" aria-labelledby="history-title">
     <h2 id="history-title">Scan history</h2>
+    <p class="hint">Saved only in this browser (localStorage) — not on the server.</p>
     <div class="history-toolbar">
         <button id="history-clear" type="button" class="secondary">Clear history</button>
     </div>

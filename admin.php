@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/ratelimit.php';
+require __DIR__ . '/inc/history.php';
 
 header('X-Robots-Tag: noindex, nofollow');
 
@@ -62,6 +63,7 @@ if (!admin_authed()) {
 }
 
 $all = ht_visitors_load();
+$archivedScans = count(history_load());
 $visitorCount = count($all);
 $freeUsed = 0;
 $totalCredits = 0;
@@ -88,10 +90,12 @@ render_head('Admin');
         <li>Free scans used: <?= (int) $freeUsed ?></li>
         <li>Visitors with credits: <?= (int) $withCredits ?></li>
         <li>Total credits outstanding: <?= (int) $totalCredits ?></li>
+        <li>Archived scans (all): <?= (int) $archivedScans ?></li>
     </ul>
 
     <p>
         <a href="errors.php">Errors &amp; notices</a> ·
+        <a href="insights.php">Insights</a> ·
         <a href="index.php">Scanner</a> ·
         <a href="admin.php?logout=1">Log out</a>
     </p>

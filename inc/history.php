@@ -57,7 +57,7 @@ function history_save(array $result): string
     $entry['owner'] = function_exists('visitor_id') ? visitor_id() : '';
     $entries = history_load();
     array_unshift($entries, $entry);
-    history_write(array_slice($entries, 0, 50));
+    history_write(array_slice($entries, 0, 500));
     return $id;
 }
 

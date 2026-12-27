@@ -382,6 +382,40 @@
 
     /* ---------------- history ---------------- */
 
+    // Scan history lives only in this browser (localStorage) — never on the server.
+    const HISTORY_KEY = 'hacktext_history_v1';
+    const HISTORY_MAX = 25;
+
+    function localHistoryLoad() {
+        try {
+            const raw = localStorage.getItem(HISTORY_KEY);
+            if (!raw) return [];
+            const arr = JSON.parse(raw);
+            return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+    }
+
+    function localHistoryStore(entries) {
+        try {
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, HISTORY_MAX)));
+        } catch (e) { /* storage may be full or blocked */ }
+    }
+
+    function addLocalHistory(data) {
+        const entry = Object.assign({}, data);
+        delete entry.access;
+        delete entry.history_id;
+        if (entry.ai && typeof entry.ai === 'object') {
+            entry.ai = Object.assign({}, entry.ai);
+            delete entry.ai.raw;
+        }
+        entry.ts = Math.floor(Date.now() / 1000);
+        entry.id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+        const entries = localHistoryLoad();
+        entries.unshift(entry);
+        localHistoryStore(entries);
+    }
+
     function renderHistory(entries) {
         const list = document.getElementById('history-list');
         const empty = document.getElementById('history-empty');
@@ -411,10 +445,11 @@
             const del = el('button', 'history-delete', '✕');
             del.type = 'button';
             del.title = 'Delete this entry';
-            del.addEventListener('click', async function (e) {
+            del.addEventListener('click', function (e) {
                 e.stopPropagation();
-                await fetch('history.php', { method: 'POST', body: new URLSearchParams({ action: 'delete', id: entry.id }) });
-                await loadHistory();
+                const entries = localHistoryLoad().filter(function (x) { return x.id !== entry.id; });
+                localHistoryStore(entries);
+                renderHistory(entries);
             });
 
             li.append(view, del);
@@ -422,22 +457,18 @@
         });
     }
 
-    async function loadHistory() {
-        try {
-            const r = await fetch('history.php');
-            const d = await r.json();
-            renderHistory(d.entries || []);
-        } catch (e) { /* history is optional */ }
+    function loadHistory() {
+        renderHistory(localHistoryLoad());
     }
 
     /* ---------------- wiring ---------------- */
 
     const clearBtn = document.getElementById('history-clear');
     if (clearBtn) {
-        clearBtn.addEventListener('click', async function () {
-            if (!window.confirm('Clear all scan history?')) return;
-            await fetch('history.php', { method: 'POST', body: new URLSearchParams({ action: 'clear' }) });
-            await loadHistory();
+        clearBtn.addEventListener('click', function () {
+            if (!window.confirm('Clear your browser-local scan history?')) return;
+            try { localStorage.removeItem(HISTORY_KEY); } catch (e) { /* ignore */ }
+            loadHistory();
         });
     }
 
@@ -505,6 +536,7 @@
                 showError('The scanner returned an unreadable response.');
             } else {
                 render(data);
+                if (data.ok) addLocalHistory(data);
             }
         } catch (err) {
             showError('Could not reach the scanner: ' + err.message);

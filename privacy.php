@@ -31,8 +31,11 @@ render_head('Privacy policy');
             the HTML) is sent to <strong>DeepSeek</strong>'s API to look for further
             issues. The page content is treated strictly as untrusted data, and your
             DeepSeek API key never leaves the server.</li>
-        <li>Your scan results are saved to a local history log so you can reopen
-            them. Clear them any time with the "Clear history" button.</li>
+        <li>Your scan history is kept only in this browser (localStorage) so you can
+            reopen your scans. Clear it any time with the "Clear history" button.</li>
+        <li>Each scan is also kept in a private, admin-only archive on the server so
+            the site owner can review results and improve the scanner's rules. It is
+            not shown to other visitors.</li>
         <li>Errors on the server (a failed scan, an invalid snapshot, a PHP warning or a
             browser error) are logged with the time and a little context — never passwords
             or tokens — so problems can be diagnosed. The error log keeps the last 500
