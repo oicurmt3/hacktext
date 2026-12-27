@@ -90,6 +90,13 @@
             downloadPdf([lastData], 'hacktext-report.pdf');
         });
         actions.append(pdfBtn);
+
+        const shareBtn = el('button', 'secondary', 'Share');
+        shareBtn.type = 'button';
+        shareBtn.id = 'share-button';
+        shareBtn.title = 'Share this report with a question that asks for verification';
+        shareBtn.addEventListener('click', shareReport);
+        actions.append(shareBtn);
         bar.append(actions);
 
         return bar;
@@ -430,6 +437,29 @@
         if (!lastData) return;
         const btn = document.getElementById('copy-button');
         const ok = await copyText(buildReportText(lastData));
+        if (btn) {
+            const original = btn.textContent;
+            btn.textContent = ok ? 'Copied ✓' : 'Copy failed';
+            setTimeout(function () { btn.textContent = original; }, 1500);
+        }
+    }
+
+    const SHARE_QUESTION = 'Can you analyse this HackText security & privacy report for me? Please verify and evaluate its findings and suggested fixes — flag anything that may be a false positive (the scanner can only see what a site sends a browser, so server-side protections may be invisible from outside). Then give your own findings and suggested fixes.';
+
+    async function shareReport() {
+        if (!lastData) return;
+        const btn = document.getElementById('share-button');
+        const text = SHARE_QUESTION + '\n\n' + buildReportText(lastData);
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: 'HackText security & privacy report', text: text });
+                return;
+            } catch (e) {
+                if (e && e.name === 'AbortError') return; // user closed the share sheet
+            }
+        }
+        // No Web Share API (or it failed) — fall back to copying the same text.
+        const ok = await copyText(text);
         if (btn) {
             const original = btn.textContent;
             btn.textContent = ok ? 'Copied ✓' : 'Copy failed';
