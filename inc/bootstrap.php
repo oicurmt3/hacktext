@@ -173,6 +173,34 @@ function json_out(mixed $data, int $status = 200): never
     exit;
 }
 
+/** Sticky navigation shown only to a logged-in admin. */
+function render_admin_nav(): void
+{
+    if (!admin_enabled() || !admin_authed()) {
+        return;
+    }
+    $current = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $links = [
+        'admin.php' => 'Overview',
+        'errors.php' => 'Errors',
+        'insights.php' => 'Insights',
+        'index.php' => 'Scanner',
+    ];
+    ?>
+<nav class="admin-nav" aria-label="Admin">
+    <div class="wrap admin-nav-inner">
+        <a class="admin-nav-title" href="admin.php">Admin</a>
+        <div class="admin-nav-links">
+            <?php foreach ($links as $href => $label): ?>
+                <a href="<?= e($href) ?>"<?= $current === $href ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
+            <?php endforeach; ?>
+            <a href="admin.php?logout=1">Log out</a>
+        </div>
+    </div>
+</nav>
+    <?php
+}
+
 /** The shared header. */
 function render_head(string $title): void
 {
@@ -209,11 +237,9 @@ function render_head(string $title): void
             <span class="brand-text"><?= e($appName) ?></span>
         </a>
         <p class="brand-tag"><?= e($tagline) ?></p>
-        <?php if (admin_enabled() && admin_authed()): ?>
-            <a class="logout" href="admin.php?logout=1">Log out</a>
-        <?php endif; ?>
     </div>
 </header>
+<?php render_admin_nav(); ?>
 <main id="main" class="wrap">
 <?php
 }

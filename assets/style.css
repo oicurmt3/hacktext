@@ -265,6 +265,19 @@ button.primary:disabled { opacity: 0.6; cursor: wait; }
 .logout { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 14px; }
 .logout:hover { color: var(--text); }
 
+/* Sticky admin navigation */
+.admin-nav {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+.admin-nav-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 9px; padding-bottom: 9px; font-size: 14px; }
+.admin-nav-title { font-weight: 700; color: var(--text); text-decoration: none; }
+.admin-nav-links { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.admin-nav-links a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 6px; }
+.admin-nav-links a:hover { color: var(--text); background: var(--surface-2); }
+.admin-nav-links a[aria-current="page"] { color: var(--text); background: var(--surface-2); font-weight: 600; }
+
 .help section { margin-top: 26px; }
 .help h2 { font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 .help .check { margin: 14px 0; }
