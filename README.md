@@ -104,6 +104,10 @@ The hidden admin page is `admin.php` (not linked anywhere; `noindex`). Log in
 with `ADMIN_PASSWORD` and scans from that browser are unlimited. `login.php`
 now just redirects to the scanner.
 
+If `STRIPE_SECRET_KEY` is not set (or `stripe.test_mode` is true in config),
+`pay.php` uses a **dummy checkout** (`pay-test.php`) that simulates a successful
+payment — no money is charged. Add the Stripe key to switch to real Checkout.
+
 ## Configuration
 
 Secrets are read server-side from `~/.dsh/.env` and are never printed or sent

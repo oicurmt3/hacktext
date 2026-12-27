@@ -16,6 +16,18 @@ function stripe_configured(): bool
     return stripe_secret_key() !== '';
 }
 
+/**
+ * Use the dummy (test) checkout when Stripe is not configured, or when
+ * config stripe.test_mode is switched on.
+ */
+function stripe_test_mode(): bool
+{
+    if (!stripe_configured()) {
+        return true;
+    }
+    return (bool) cfg('stripe.test_mode', false);
+}
+
 /** Absolute base URL of this app (for Stripe's success/cancel URLs). */
 function ht_base_url(): string
 {

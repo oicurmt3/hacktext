@@ -3,13 +3,21 @@ declare(strict_types=1);
 
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/stripe.php';
+require __DIR__ . '/inc/testpay.php';
 
 visitor_id();   // create the visitor cookie before any output
 
 $message = '';
 $error = '';
+$testMode = stripe_test_mode();
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'checkout') {
+    if ($testMode) {
+        $session = testpay_create(visitor_id());
+        visitor_add_pending_session($session['id']);
+        header('Location: ' . $session['url'], true, 303);
+        exit;
+    }
     if (!stripe_configured()) {
         $error = 'Payments are not configured yet (the Stripe key is missing).';
     } else {
@@ -23,27 +31,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
     }
 }
 
+if (($_GET['cancel'] ?? '') === '1') {
+    $message = 'Payment cancelled. No charge was made.';
+}
+
 $sid = trim((string) ($_GET['session_id'] ?? ''));
-if ($sid !== '' && stripe_configured()) {
-    $session = stripe_get_checkout($sid);
-    if (!empty($session['error'])) {
-        $error = 'Could not verify the payment: ' . (string) ($session['error']['message'] ?? '');
-    } elseif ((string) ($session['payment_status'] ?? '') !== 'paid') {
-        $message = 'Payment not completed yet. If you just paid, refresh in a moment.';
-    } elseif ((string) ($session['metadata']['visitor'] ?? ($session['client_reference_id'] ?? '')) !== visitor_id()) {
-        $error = 'That payment belongs to a different browser.';
-    } elseif ((int) ($session['amount_total'] ?? 0) !== HT_PRICE_CENTS || strtolower((string) ($session['currency'] ?? '')) !== HT_PRICE_CURRENCY) {
-        $error = 'That payment amount did not match.';
+if ($sid !== '') {
+    if (!$testMode && !stripe_configured()) {
+        $error = 'Payments are not configured yet.';
     } else {
-        $added = visitor_credit_session($sid);
-        $message = $added ? ('Thanks! ' . HT_GOES_PER_PURCHASE . ' scans have been added.') : 'This payment was already credited.';
+        $session = payment_lookup_session($sid);
+        if (!empty($session['error'])) {
+            $error = 'Could not verify the payment: ' . (string) ($session['error']['message'] ?? '');
+        } elseif ((string) ($session['payment_status'] ?? '') !== 'paid') {
+            $message = 'Payment not completed yet. If you just paid, refresh in a moment.';
+        } elseif ((string) ($session['metadata']['visitor'] ?? ($session['client_reference_id'] ?? '')) !== visitor_id()) {
+            $error = 'That payment belongs to a different browser.';
+        } elseif ((int) ($session['amount_total'] ?? 0) !== HT_PRICE_CENTS || strtolower((string) ($session['currency'] ?? '')) !== HT_PRICE_CURRENCY) {
+            $error = 'That payment amount did not match.';
+        } else {
+            $added = visitor_credit_session($sid);
+            $message = $added ? ('Thanks! ' . HT_GOES_PER_PURCHASE . ' scans have been added.') : 'This payment was already credited.';
+        }
     }
 }
 
-if ($sid === '' && ($_GET['check'] ?? '') === '1' && stripe_configured()) {
+if ($sid === '' && ($_GET['check'] ?? '') === '1' && !$testMode && stripe_configured()) {
     $pending = visitor_record()['pending_sessions'] ?? [];
     foreach ((array) $pending as $psid) {
-        $ps = stripe_get_checkout((string) $psid);
+        $ps = payment_lookup_session((string) $psid);
         if ((string) ($ps['payment_status'] ?? '') === 'paid'
             && (string) ($ps['metadata']['visitor'] ?? '') === visitor_id()
             && (int) ($ps['amount_total'] ?? 0) === HT_PRICE_CENTS
@@ -66,6 +82,10 @@ render_head('Buy more scans');
     <?php if ($message !== ''): ?><p class="hint" role="status"><?= e($message) ?></p><?php endif; ?>
     <?php if ($error !== ''): ?><p class="error-inline" role="alert"><?= e($error) ?></p><?php endif; ?>
 
+    <?php if ($testMode): ?>
+        <p class="notice">TEST MODE — this is a dummy payment flow. No real money is charged.</p>
+    <?php endif; ?>
+
     <p>
         <?php if ($access['unlimited']): ?>
             You are logged in as admin — scans are unlimited.
@@ -79,9 +99,9 @@ render_head('Buy more scans');
     <p><strong>10 scans for $10 AUD</strong> — paid securely through Stripe Checkout.
         The scans are added automatically after payment.</p>
 
-    <?php if (stripe_configured()): ?>
+    <?php if ($testMode || stripe_configured()): ?>
         <form method="post" action="pay.php">
-            <button type="submit" name="action" value="checkout" class="primary">Pay $10 — get 10 scans</button>
+            <button type="submit" name="action" value="checkout" class="primary">Pay $10 — get 10 scans<?= $testMode ? ' (test)' : '' ?></button>
         </form>
     <?php else: ?>
         <p class="error-inline">Payments are not configured yet.</p>
