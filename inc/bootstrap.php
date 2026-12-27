@@ -231,6 +231,9 @@ function render_head(string $title): void
 <meta name="description" content="Security and privacy scanner for sites you own. Checks HTTPS, headers, cookies, exposed files and trackers, with optional AI analysis.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
 <link rel="stylesheet" href="<?= e(asset('style.css')) ?>">
+<script type="importmap" nonce="<?= e($nonce) ?>">
+{"imports":{"three":"<?= e('./' . asset('vendor/three/three.module.min.js')) ?>"}}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>

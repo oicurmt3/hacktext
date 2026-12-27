@@ -24,8 +24,14 @@
     };
 
     const charts = [];
+    let chart3d = null;
+    let chart3dModule = null;
 
     function destroy() {
+        if (chart3d) {
+            try { chart3d.destroy(); } catch (e) { /* already gone */ }
+            chart3d = null;
+        }
         while (charts.length) {
             const c = charts.pop();
             try { c.destroy(); } catch (e) { /* already gone */ }
@@ -110,7 +116,38 @@
         const section = document.createElement('section');
         section.className = 'report-charts';
         section.id = 'report-charts';
-        section.append(make('h2', null, 'Visual overview'));
+
+        const head = document.createElement('div');
+        head.className = 'charts-head';
+        head.append(make('h2', null, 'Visual overview'));
+        const threeBtn = make('button', 'secondary chart3d-toggle', 'View in 3D');
+        threeBtn.type = 'button';
+        threeBtn.title = 'Show a rotatable 3D view of points lost by category';
+        head.append(threeBtn);
+        section.append(head);
+
+        const stage = document.createElement('div');
+        stage.className = 'chart3d-mount';
+        stage.hidden = true;
+        section.append(stage);
+
+        const legend = document.createElement('ul');
+        legend.className = 'chart3d-legend';
+        legend.hidden = true;
+        data.groups.forEach(function (g) {
+            const li = document.createElement('li');
+            const dot = document.createElement('span');
+            dot.className = 'legend-dot';
+            let worst = null;
+            SEV_ORDER.forEach(function (sev) {
+                if (!worst && (g.findings || []).some(function (f) { return f.severity === sev; })) worst = sev;
+            });
+            if (worst && worst !== 'info') dot.classList.add('sev-' + worst);
+            else if (!worst) dot.classList.add('legend-dot-ok');
+            li.append(dot, document.createTextNode((SHORT_GROUP[g.title] || g.title) + ' — ' + pointsLost(g.findings) + ' pts'));
+            legend.append(li);
+        });
+        section.append(legend);
 
         const grid = document.createElement('div');
         grid.className = 'charts-grid';
@@ -373,6 +410,35 @@
                 }));
             }
         }
+
+        threeBtn.addEventListener('click', async function () {
+            if (chart3d) {
+                try { chart3d.destroy(); } catch (e) { /* ignore */ }
+                chart3d = null;
+                stage.hidden = true;
+                legend.hidden = true;
+                threeBtn.textContent = 'View in 3D';
+                return;
+            }
+            threeBtn.disabled = true;
+            stage.hidden = false;
+            try {
+                if (!chart3dModule) chart3dModule = await import('./report-3d.js');
+                chart3d = chart3dModule.create3D(stage, data, {});
+                if (chart3d) {
+                    threeBtn.textContent = 'Hide 3D';
+                    legend.hidden = false;
+                } else {
+                    stage.hidden = true;
+                    legend.hidden = true;
+                    threeBtn.textContent = '3D unavailable';
+                }
+            } catch (e) {
+                stage.hidden = true;
+                threeBtn.textContent = '3D unavailable';
+            }
+            threeBtn.disabled = false;
+        });
 
         return section;
     }
