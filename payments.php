@@ -2,12 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Admin Payments page — Stripe and manual PayPal settings + PayPal claims.
+ * Admin Payments page — Stripe and manual Buy Now settings + claims.
  */
 
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/stripe.php';
-require __DIR__ . '/inc/paypal.php';
+require __DIR__ . '/inc/buynow.php';
 
 require_admin();
 
@@ -62,21 +62,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
     }
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'save_paypal') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'save_buynow') {
     if (!csrf_verify(post_string('csrf', 128))) {
         $error = 'Your session expired. Refresh the page and try again.';
     } else {
-        $paypalEnabled = !empty($_POST['paypal_enabled']);
-        $paypalLink = trim(post_string('paypal_link', 500));
-        if ($paypalLink !== '' && !preg_match('~^https://(?:www\.)?(?:paypal\.me|paypal\.com)/\S+$~i', $paypalLink)) {
-            $error = 'Enter a PayPal link like https://paypal.me/yourname (https and a paypal.me or paypal.com address).';
-        } elseif ($paypalEnabled && $paypalLink === '') {
-            $error = 'Add your PayPal.Me link before enabling PayPal.';
+        $buynowEnabled = !empty($_POST['buynow_enabled']);
+        $buynowUrl = trim(post_string('buynow_url', 500));
+        if ($buynowUrl !== '' && (!preg_match('~^https://\S+$~i', $buynowUrl) || !filter_var($buynowUrl, FILTER_VALIDATE_URL))) {
+            $error = 'Enter a Buy Now URL starting with https:// (a hosted checkout or payment link).';
+        } elseif ($buynowEnabled && $buynowUrl === '') {
+            $error = 'Add a Buy Now URL before enabling the Buy Now button.';
         } else {
             $all = app_settings_load();
-            $all['paypal'] = ['enabled' => $paypalEnabled, 'link' => $paypalLink];
+            $all['buy_now'] = ['enabled' => $buynowEnabled, 'url' => $buynowUrl];
             if (app_settings_save($all)) {
-                ht_activity_log('admin.settings_saved', ['area' => 'paypal', 'enabled' => $paypalEnabled, 'link' => $paypalLink]);
+                ht_activity_log('admin.settings_saved', ['area' => 'buy_now', 'enabled' => $buynowEnabled, 'url' => $buynowUrl]);
                 header('Location: payments.php?saved=1');
                 exit;
             }
@@ -86,15 +86,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
-    && in_array(post_string('action', 20), ['paypal_approve', 'paypal_dismiss'], true)) {
+    && in_array(post_string('action', 20), ['buynow_approve', 'buynow_dismiss'], true)) {
     if (!csrf_verify(post_string('csrf', 128))) {
         $error = 'Your session expired. Refresh the page and try again.';
     } else {
         $act = post_string('action', 20);
         $claimId = post_string('id', 80);
-        $ok = $act === 'paypal_approve' ? paypal_claim_approve($claimId) : paypal_claim_dismiss($claimId);
+        $ok = $act === 'buynow_approve' ? buynow_claim_approve($claimId) : buynow_claim_dismiss($claimId);
         if ($ok) {
-            header('Location: payments.php?paypal=' . ($act === 'paypal_approve' ? 'approved' : 'dismissed'));
+            header('Location: payments.php?buynow=' . ($act === 'buynow_approve' ? 'approved' : 'dismissed'));
             exit;
         }
         $error = 'That pending payment could not be found or was already handled.';
@@ -104,8 +104,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
 $st = stripe_settings();
 $live = stripe_configured() && !stripe_test_mode();
 $saved = isset($_GET['saved']);
-$pp = paypal_settings();
-$paypalNotice = (string) ($_GET['paypal'] ?? '');
+$buynow = buynow_settings();
+$buynowNotice = (string) ($_GET['buynow'] ?? '');
 $priceValue = rtrim(rtrim(number_format($st['price_cents'] / 100, 2, '.', ''), '0'), '.');
 if ($priceValue === '') {
     $priceValue = '0';
@@ -120,11 +120,11 @@ usort($pending, static function (array $a, array $b): int {
 render_head('Payment settings');
 ?>
 <section class="help">
-    <h1>Payments — Stripe &amp; PayPal settings</h1>
+    <h1>Payments — Stripe &amp; Buy Now settings</h1>
 
     <?php if ($saved): ?><p class="notice">Payment settings saved.</p><?php endif; ?>
-    <?php if ($paypalNotice === 'approved'): ?><p class="notice">Payment approved — the scans were added to the visitor.</p><?php endif; ?>
-    <?php if ($paypalNotice === 'dismissed'): ?><p class="notice">Pending payment dismissed.</p><?php endif; ?>
+    <?php if ($buynowNotice === 'approved'): ?><p class="notice">Payment approved — the scans were added to the visitor.</p><?php endif; ?>
+    <?php if ($buynowNotice === 'dismissed'): ?><p class="notice">Pending payment dismissed.</p><?php endif; ?>
     <?php if ($error !== ''): ?><p class="error-inline" role="alert"><?= e($error) ?></p><?php endif; ?>
 
     <?php $stripeOpen = (string) ($_POST['action'] ?? '') === 'save_stripe' && $error !== ''; ?>
@@ -199,34 +199,34 @@ render_head('Payment settings');
     </p>
     </div>
 
-    <h2>PayPal (manual confirmation)</h2>
-    <p class="hint">No API keys or Stripe account needed. Put your PayPal.Me link here;
-        clicking the PayPal button on the Buy page records a pending claim and sends the buyer
-        straight to PayPal. When you see the money in your PayPal account, approve the claim
+    <h2>Buy Now button (manual confirmation)</h2>
+    <p class="hint">No API keys are needed. Paste any hosted checkout or payment link here — for example a
+        PayPal Buy Now link or a Stripe Payment Link. Clicking Buy Now on the Buy page records a pending
+        claim and sends the buyer straight to that link. When you see the money arrived, approve the claim
         below and the scans are added.</p>
 
     <form method="post" action="payments.php" class="scan-form">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="save_paypal">
+        <input type="hidden" name="action" value="save_buynow">
 
         <label class="option">
-            <input type="checkbox" id="paypal_enabled" name="paypal_enabled" value="1"<?= $pp['enabled'] ? ' checked' : '' ?>>
-            <span>Offer PayPal on the Buy page</span>
+            <input type="checkbox" id="buynow_enabled" name="buynow_enabled" value="1"<?= $buynow['enabled'] ? ' checked' : '' ?>>
+            <span>Show the Buy Now button on the Buy page</span>
         </label>
 
         <div class="field">
-            <label for="paypal_link">PayPal.Me link</label>
-            <input type="url" id="paypal_link" name="paypal_link" value="<?= e($pp['link']) ?>" placeholder="https://paypal.me/yourname">
-            <small class="hint">Your PayPal.Me link (or a paypal.com payment link). This is shown to buyers —
-                never give HackText your PayPal password.</small>
+            <label for="buynow_url">Buy Now URL</label>
+            <input type="url" id="buynow_url" name="buynow_url" value="<?= e($buynow['url']) ?>" placeholder="https://example.com/payment-link">
+            <small class="hint">Any https:// hosted checkout or payment link (PayPal Buy Now, Stripe Payment Link, etc.).
+                Buyers see only the Buy Now button — never enter payment passwords here.</small>
         </div>
 
-        <button type="submit" class="primary">Save PayPal settings</button>
+        <button type="submit" class="primary">Save Buy Now settings</button>
     </form>
 
-    <h2>Pending PayPal payments</h2>
+    <h2>Pending Buy Now payments</h2>
     <?php if (!$pending): ?>
-        <p class="hint">No pending PayPal claims.</p>
+        <p class="hint">No pending Buy Now claims.</p>
     <?php else: ?>
         <table class="scan-table">
             <thead><tr><th>Claimed</th><th>Reference</th><th>Amount</th><th>Scans</th><th></th></tr></thead>
@@ -240,13 +240,13 @@ render_head('Payment settings');
                     <td>
                         <form method="post" action="payments.php" class="inline-form">
                             <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                            <input type="hidden" name="action" value="paypal_approve">
+                            <input type="hidden" name="action" value="buynow_approve">
                             <input type="hidden" name="id" value="<?= e((string) ($claim['id'] ?? '')) ?>">
                             <button type="submit" class="primary">Approve — add scans</button>
                         </form>
                         <form method="post" action="payments.php" class="inline-form">
                             <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                            <input type="hidden" name="action" value="paypal_dismiss">
+                            <input type="hidden" name="action" value="buynow_dismiss">
                             <input type="hidden" name="id" value="<?= e((string) ($claim['id'] ?? '')) ?>">
                             <button type="submit" class="secondary">Dismiss</button>
                         </form>
@@ -255,8 +255,8 @@ render_head('Payment settings');
             <?php endforeach; ?>
             </tbody>
         </table>
-        <p class="hint">Claims are recorded when a buyer clicks the PayPal button. Approve only after
-            you have checked the payment arrived in your PayPal account.</p>
+        <p class="hint">Claims are recorded when a buyer clicks the Buy Now button. Approve only after
+            you have checked the payment arrived in your payment account.</p>
     <?php endif; ?>
 
     <p><a href="admin.php">Back to admin</a></p>

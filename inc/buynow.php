@@ -2,31 +2,31 @@
 declare(strict_types=1);
 
 /**
- * Manual PayPal option.
+ * Manual Buy Now option.
  *
- * The owner puts a PayPal.Me link in Admin → Payments. Clicking the PayPal
- * button on the Buy page records a pending claim and sends the visitor to
- * PayPal; the owner then approves the claim in admin and the visitor gets the
- * configured scans.
+ * The owner puts any hosted checkout/payment link in Admin → Payments (for
+ * example a PayPal Buy Now link or a Stripe Payment Link). Clicking Buy Now on
+ * the Buy page records a pending claim and sends the visitor to that link; the
+ * owner then approves the claim in admin and the visitor gets the scans.
  */
 
-function paypal_settings(): array
+function buynow_settings(): array
 {
     $all = app_settings_load();
-    $p = $all['paypal'] ?? [];
+    $p = $all['buy_now'] ?? [];
     if (!is_array($p)) {
         $p = [];
     }
     return [
         'enabled' => !empty($p['enabled']),
-        'link' => trim((string) ($p['link'] ?? '')),
+        'url' => trim((string) ($p['url'] ?? '')),
     ];
 }
 
-function paypal_ready(): bool
+function buynow_ready(): bool
 {
-    $p = paypal_settings();
-    return $p['enabled'] && $p['link'] !== '';
+    $p = buynow_settings();
+    return $p['enabled'] && $p['url'] !== '';
 }
 
 function manual_payments_file(): string
@@ -55,12 +55,12 @@ function manual_payments_save(array $data): void
 }
 
 /** A short, stable internal reference for the admin list. */
-function paypal_reference(string $visitor): string
+function buynow_reference(string $visitor): string
 {
-    return 'HT-' . strtoupper(substr(hash('sha256', $visitor . '|hacktext-paypal'), 0, 8));
+    return 'HT-' . strtoupper(substr(hash('sha256', $visitor . '|hacktext-buynow'), 0, 8));
 }
 
-function paypal_claim_for_visitor(string $visitor): ?array
+function buynow_claim_for_visitor(string $visitor): ?array
 {
     foreach (manual_payments_load() as $claim) {
         if (is_array($claim) && ($claim['visitor'] ?? '') === $visitor && ($claim['status'] ?? '') === 'pending') {
@@ -70,18 +70,18 @@ function paypal_claim_for_visitor(string $visitor): ?array
     return null;
 }
 
-function paypal_claim_create(string $visitor): array
+function buynow_claim_create(string $visitor): array
 {
-    $existing = paypal_claim_for_visitor($visitor);
+    $existing = buynow_claim_for_visitor($visitor);
     if ($existing !== null) {
         return $existing;
     }
     $all = manual_payments_load();
-    $id = 'pp_' . bin2hex(random_bytes(6));
+    $id = 'bn_' . bin2hex(random_bytes(6));
     $claim = [
         'id' => $id,
         'visitor' => $visitor,
-        'ref' => paypal_reference($visitor),
+        'ref' => buynow_reference($visitor),
         'ts' => time(),
         'amount_cents' => stripe_price_cents(),
         'currency' => stripe_currency(),
@@ -93,7 +93,7 @@ function paypal_claim_create(string $visitor): array
     return $claim;
 }
 
-function paypal_claim_approve(string $id): bool
+function buynow_claim_approve(string $id): bool
 {
     $all = manual_payments_load();
     if (!isset($all[$id]) || ($all[$id]['status'] ?? '') !== 'pending') {
@@ -106,11 +106,11 @@ function paypal_claim_approve(string $id): bool
     $all[$id]['status'] = 'approved';
     $all[$id]['approved_ts'] = time();
     manual_payments_save($all);
-    ht_activity_log('paypal.claim_approved', ['claim_id' => $id, 'visitor' => (string) ($claim['visitor'] ?? ''), 'ref' => (string) ($claim['ref'] ?? ''), 'credits' => (int) ($claim['credits'] ?? 0), 'amount_cents' => (int) ($claim['amount_cents'] ?? 0), 'currency' => (string) ($claim['currency'] ?? '')]);
+    ht_activity_log('buynow.claim_approved', ['claim_id' => $id, 'visitor' => (string) ($claim['visitor'] ?? ''), 'ref' => (string) ($claim['ref'] ?? ''), 'credits' => (int) ($claim['credits'] ?? 0), 'amount_cents' => (int) ($claim['amount_cents'] ?? 0), 'currency' => (string) ($claim['currency'] ?? '')]);
     return true;
 }
 
-function paypal_claim_dismiss(string $id): bool
+function buynow_claim_dismiss(string $id): bool
 {
     $all = manual_payments_load();
     if (!isset($all[$id])) {
@@ -118,6 +118,6 @@ function paypal_claim_dismiss(string $id): bool
     }
     unset($all[$id]);
     manual_payments_save($all);
-    ht_activity_log('paypal.claim_dismissed', ['claim_id' => $id]);
+    ht_activity_log('buynow.claim_dismissed', ['claim_id' => $id]);
     return true;
 }

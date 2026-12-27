@@ -137,21 +137,21 @@ If no Stripe secret key is saved (or the dummy-test toggle is on), `pay.php`
 uses a **dummy checkout** (`pay-test.php`) that simulates a successful payment —
 no money is charged. Save a real key with the toggle off to switch to live Checkout.
 
-### PayPal (manual confirmation)
+### Buy Now (manual confirmation)
 
-Admin → Payments also has a PayPal option: enter a PayPal.Me link and tick
-“Offer PayPal on the Buy page”. The Buy page shows one **Pay with PayPal**
-button: clicking it records a pending claim and sends the buyer straight to
-PayPal. The claim waits in **Pending PayPal payments** in admin — after
-checking the money arrived in PayPal, click **Approve — add scans** and the
-configured number of scans is added to that visitor. No PayPal API keys are
-needed.
+Admin → Payments has a **Buy Now** setting: tick “Show the Buy Now button on the
+Buy page” and paste any hosted `https://` checkout link (for example a PayPal
+Buy Now link or a Stripe Payment Link). The Buy page shows one **Buy Now**
+button: clicking it records a pending claim and sends the buyer straight to that
+link. The claim waits in **Pending Buy Now payments** in admin — after checking
+the money arrived, click **Approve — add scans** and the configured number of
+scans is added to that visitor. No API keys are needed.
 
 ### Activity log
 
 Admin → **Activity log** (`activity-log.php`) is the server-side trace of the
 whole app: every request and response status, page view, payment click and
-Stripe/PayPal call and result, credit change, scan stage, HTTP fetch, history
+payment call and result, credit change, scan stage, HTTP fetch, history
 save and admin action. Every scan check is logged as a `scan.check` event with
 its function name, duration, finding counts and finding titles.
 

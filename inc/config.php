@@ -76,10 +76,10 @@ $config = [
         'credits' => 10,
     ],
 
-    // Manual PayPal option (set the PayPal.Me link in Admin → Payments).
-    'paypal'      => [
+    // Manual Buy Now button (set a hosted checkout URL in Admin Payments).
+    'buy_now'     => [
         'enabled' => false,
-        'link' => '',
+        'url' => '',
     ],
 ];
 

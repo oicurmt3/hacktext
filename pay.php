@@ -4,7 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/stripe.php';
 require __DIR__ . '/inc/testpay.php';
-require __DIR__ . '/inc/paypal.php';
+require __DIR__ . '/inc/buynow.php';
 
 $visitorId = visitor_id();   // create the visitor cookie before any output
 
@@ -12,9 +12,9 @@ $message = '';
 $error = '';
 $testMode = stripe_test_mode();
 $stripeLive = stripe_configured() && !$testMode;
-$paypal = paypal_settings();
-$paypalReady = $paypal['enabled'] && $paypal['link'] !== '';
-$showDummy = !$stripeLive && !$paypalReady;
+$buynow = buynow_settings();
+$buynowReady = $buynow['enabled'] && $buynow['url'] !== '';
+$showDummy = !$stripeLive && !$buynowReady;
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'checkout') {
     ht_activity_log('click.pay_card', ['visitor' => $visitorId, 'mode' => $showDummy ? 'dummy' : ($stripeLive ? 'stripe' : 'unavailable'), 'test_mode' => $testMode]);
@@ -27,7 +27,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
             header('Location: ' . $session['url'], true, 303);
             exit;
         }
-        $error = 'Stripe Checkout is not live right now. Use PayPal instead.';
+        $error = 'Stripe Checkout is not live right now. Use the Buy Now option instead.';
         ht_activity_log('checkout.error', ['visitor' => $visitorId, 'message' => $error]);
     } elseif (!stripe_configured()) {
         $error = 'Payments are not configured yet (the Stripe key is missing).';
@@ -46,19 +46,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
     }
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'paypal_start') {
-    ht_activity_log('click.pay_pal', ['visitor' => $visitorId]);
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'buynow_start') {
+    ht_activity_log('click.buy_now', ['visitor' => $visitorId]);
     if (!csrf_verify(post_string('csrf', 128))) {
         $error = 'Your session expired. Refresh the page and try again.';
-        ht_activity_log('paypal.start.error', ['visitor' => $visitorId, 'reason' => 'csrf']);
-    } elseif (!$paypalReady) {
-        $error = 'PayPal is not available right now.';
-        ht_activity_log('paypal.start.error', ['visitor' => $visitorId, 'reason' => 'not_available']);
+        ht_activity_log('buynow.start.error', ['visitor' => $visitorId, 'reason' => 'csrf']);
+    } elseif (!$buynowReady) {
+        $error = 'The Buy Now option is not available right now.';
+        ht_activity_log('buynow.start.error', ['visitor' => $visitorId, 'reason' => 'not_available']);
     } else {
-        $claim = paypal_claim_create($visitorId);
-        ht_activity_log('paypal.claim_created', ['visitor' => $visitorId, 'claim_id' => (string) ($claim['id'] ?? ''), 'ref' => (string) ($claim['ref'] ?? ''), 'amount_cents' => (int) ($claim['amount_cents'] ?? 0), 'currency' => (string) ($claim['currency'] ?? ''), 'credits' => (int) ($claim['credits'] ?? 0)]);
-        ht_activity_log('paypal.redirect', ['visitor' => $visitorId, 'claim_id' => (string) ($claim['id'] ?? ''), 'link' => $paypal['link']]);
-        header('Location: ' . $paypal['link'], true, 303);
+        $claim = buynow_claim_create($visitorId);
+        ht_activity_log('buynow.claim_created', ['visitor' => $visitorId, 'claim_id' => (string) ($claim['id'] ?? ''), 'ref' => (string) ($claim['ref'] ?? ''), 'amount_cents' => (int) ($claim['amount_cents'] ?? 0), 'currency' => (string) ($claim['currency'] ?? ''), 'credits' => (int) ($claim['credits'] ?? 0)]);
+        ht_activity_log('buynow.redirect', ['visitor' => $visitorId, 'claim_id' => (string) ($claim['id'] ?? ''), 'link' => $buynow['url']]);
+        header('Location: ' . $buynow['url'], true, 303);
         exit;
     }
 }
@@ -122,8 +122,8 @@ if ($sid === '' && ($_GET['check'] ?? '') === '1' && !$testMode && stripe_config
 }
 
 $access = visitor_summary();
-$myClaim = $paypalReady ? paypal_claim_for_visitor(visitor_id()) : null;
-ht_activity_log('pay.page_view', ['visitor' => $visitorId, 'test_mode' => $testMode, 'stripe_live' => $stripeLive, 'paypal_ready' => $paypalReady, 'show_dummy' => $showDummy, 'message' => $message, 'error' => $error, 'remaining' => (int) ($access['remaining'] ?? 0), 'has_paypal_claim' => $myClaim !== null]);
+$myClaim = $buynowReady ? buynow_claim_for_visitor(visitor_id()) : null;
+ht_activity_log('pay.page_view', ['visitor' => $visitorId, 'test_mode' => $testMode, 'stripe_live' => $stripeLive, 'buynow_ready' => $buynowReady, 'show_dummy' => $showDummy, 'message' => $message, 'error' => $error, 'remaining' => (int) ($access['remaining'] ?? 0), 'has_buynow_claim' => $myClaim !== null]);
 render_head('Buy more scans');
 ?>
 <section class="login">
@@ -161,16 +161,16 @@ render_head('Buy more scans');
         </form>
     <?php endif; ?>
 
-    <?php if ($paypalReady): ?>
-        <h2>Pay with PayPal</h2>
+    <?php if ($buynowReady): ?>
+        <h2>Buy Now</h2>
         <?php if ($myClaim !== null): ?>
-            <p class="notice" role="status">Your PayPal payment is waiting for confirmation —
+            <p class="notice" role="status">Your Buy Now payment is waiting for confirmation —
                 once the site owner confirms it, you’ll get <?= (int) ($myClaim['credits'] ?? 0) ?> scans.</p>
-            <p><a class="paypal-button" href="<?= e($paypal['link']) ?>" target="_blank" rel="noopener noreferrer">Pay with PayPal again</a></p>
+            <p><a class="buynow-button" href="<?= e($buynow['url']) ?>" target="_blank" rel="noopener noreferrer">Buy Now again</a></p>
         <?php else: ?>
             <form method="post" action="pay.php">
                 <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                <button type="submit" name="action" value="paypal_start" class="paypal-button">Pay <?= e(stripe_price_label()) ?> with PayPal</button>
+                <button type="submit" name="action" value="buynow_start" class="buynow-button">Buy Now — <?= e(stripe_price_label()) ?> · <?= (int) stripe_credits() ?> scans</button>
             </form>
         <?php endif; ?>
     <?php endif; ?>
