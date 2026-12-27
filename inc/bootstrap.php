@@ -15,8 +15,11 @@ date_default_timezone_set((string) ($GLOBALS['app_config']['timezone'] ?? 'Austr
 
 // Admin login. Session files live in the server temp dir, outside the web root.
 if (session_status() === PHP_SESSION_NONE) {
+    // The cookie gets an explicit expiry that matches the admin idle timeout.
+    $sessionMinutes = max(1, (int) ($GLOBALS['app_config']['admin_idle_minutes'] ?? 30));
+    ini_set('session.gc_maxlifetime', (string) ($sessionMinutes * 60));
     session_set_cookie_params([
-        'lifetime' => 0,
+        'lifetime' => $sessionMinutes * 60,
         'path' => '/',
         'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => true,
