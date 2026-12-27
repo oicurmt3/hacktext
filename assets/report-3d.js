@@ -196,7 +196,8 @@ export function create3D(container, data, opts) {
         const upperRow = rows[i];
         const lowerRow = rows[i + k];
         addFace(a, b, topApex, upperRow ? faceColor(upperRow.lost) : new THREE.Color(0x233844));
-        addFace(a, b, bottomApex, lowerRow ? faceColor(lowerRow.lost) : new THREE.Color(0x233844));
+        // reverse the winding for the lower pyramid so its outside faces are visible too
+        addFace(b, a, bottomApex, lowerRow ? faceColor(lowerRow.lost) : new THREE.Color(0x233844));
     }
 
     /* solid painted metal edges (tubes) + vertex studs */
@@ -286,7 +287,8 @@ export function create3D(container, data, opts) {
     controls.dampingFactor = 0.08;
     controls.minDistance = 9;
     controls.maxDistance = 36;
-    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.minPolarAngle = 0;
+    controls.maxPolarAngle = Math.PI;
     controls.enablePan = false;
     const noMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     controls.autoRotate = !noMotion;
