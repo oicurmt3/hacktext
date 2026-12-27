@@ -11,6 +11,7 @@ require __DIR__ . '/settings.php';
 require __DIR__ . '/errors.php';
 ht_install_error_tracking();
 require __DIR__ . '/activity.php';
+require __DIR__ . '/abuse.php';
 require __DIR__ . '/credits.php';
 
 date_default_timezone_set((string) ($GLOBALS['app_config']['timezone'] ?? 'Australia/Perth'));
@@ -25,6 +26,10 @@ if (PHP_SAPI !== 'cli' && empty($_SERVER['HTTPS']) && (string) ($_SERVER['HTTP_X
         header('Location: https://' . $publicHost . (string) ($_SERVER['REQUEST_URI'] ?? '/'), true, 301);
         exit;
     }
+}
+
+if (PHP_SAPI !== 'cli') {
+    ht_device_id();
 }
 
 // Admin login. Session files live in the server temp dir, outside the web root.
@@ -284,6 +289,7 @@ function render_foot(): void
         </p>
     </div>
 </footer>
+<script src="<?= e(asset('device.js')) ?>" defer></script>
 <script src="<?= e(asset('report-tools.js')) ?>" defer></script>
 <script src="<?= e(asset('app.js')) ?>" defer></script>
 <?php if (!empty($GLOBALS['page_script'])): ?>

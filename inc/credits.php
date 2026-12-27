@@ -48,6 +48,7 @@ function visitor_id(): string
     if ($id !== null) {
         return $id;
     }
+    ht_device_id();
     $cookie = (string) ($_COOKIE[HT_VISITOR_COOKIE] ?? '');
     if (preg_match('~^[a-f0-9]{32}$~', $cookie) === 1) {
         $id = $cookie;
@@ -157,7 +158,7 @@ function visitor_summary(): array
         return ['unlimited' => true, 'free' => false, 'credits' => 0, 'remaining' => -1];
     }
     $rec = visitor_record();
-    $free = empty($rec['free_used']);
+    $free = empty($rec['free_used']) && !ht_free_claim_used();
     $credits = max(0, (int) ($rec['credits'] ?? 0));
     return ['unlimited' => false, 'free' => $free, 'credits' => $credits, 'remaining' => ($free ? HT_FREE_GOES : 0) + $credits];
 }
@@ -189,10 +190,14 @@ function visitor_consume_go(): bool
     $ok = visitor_update(static function (array &$rec) use (&$kind, &$before, &$after): bool {
         $before = (int) ($rec['credits'] ?? 0);
         if (empty($rec['free_used'])) {
+            if (ht_free_claim_try()) {
+                $rec['free_used'] = true;
+                $kind = 'free';
+                $after = $before;
+                return true;
+            }
+            // This IP/device already claimed its free scan with another cookie.
             $rec['free_used'] = true;
-            $kind = 'free';
-            $after = $before;
-            return true;
         }
         if ($before > 0) {
             $rec['credits'] = $before - 1;

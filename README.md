@@ -128,6 +128,12 @@ The scanner is public. Each visitor (a long-lived `ht_visitor` cookie) gets
 payment** (default $10 AUD for 10 scans) adds credits — paid via `pay.php`;
 credits are stored per visitor in `data/visitors.json`. History is per-visitor.
 
+Free-scan abuse prevention: a claimed free scan is remembered server-side in
+`data/free_claims.json` against a hashed exact IP and a long-lived `ht_device`
+token (mirrored in localStorage). Clearing cookies — or cookies plus localStorage
+— doesn’t reset the free scan. Paid credits are unaffected. Set `free_scan_lock`
+to false in config to disable the ledger.
+
 The hidden admin page is `admin.php` (not linked anywhere; `noindex`). Log in
 with `ADMIN_PASSWORD` and scans from that browser are unlimited. `login.php`
 now just redirects to the scanner.

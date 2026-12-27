@@ -9,9 +9,22 @@ render_head('Privacy policy');
     <h1>Privacy policy</h1>
     <p>
         HackText is a security-and-privacy scanner. It runs no analytics and
-        tracks no one. It sets one small cookie (<code>ht_visitor</code>) to
-        remember your free scan and any scans you buy, plus a session cookie
-        if you log in as an admin.
+        no third-party trackers. It sets a cookie (<code>ht_visitor</code>) to
+        remember your free scan and any scans you buy, a random device token
+        cookie (<code>ht_device</code>) with a matching browser
+        <code>localStorage</code> entry so a cleared cookie doesn’t reset the
+        free scan, plus a session cookie if you log in as an admin.
+    </p>
+
+    <h2>One free scan</h2>
+    <p>
+        To enforce the one-free-scan limit, we keep a private server-side ledger
+        (<code>data/free_claims.json</code>) holding only SHA-256 hashes of your
+        IP address and device token, with the time the free scan was claimed. Raw
+        IP addresses and raw device tokens are not stored in that ledger. It is
+        used only to decide whether the free scan is still available, not for
+        advertising. Clearing cookies alone won’t reset the free scan because
+        the device token is also mirrored in browser localStorage.
     </p>
 
     <h2>Scans, credits and payments</h2>
