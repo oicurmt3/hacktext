@@ -53,6 +53,7 @@ $top = array_slice($findingCounts, 0, 25, true);
 $avg = $scoreN > 0 ? round($scoreSum / $scoreN, 1) : 0;
 
 $suggestion = '';
+$suggestionItems = [];
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 30) === 'suggest') {
     if (!deepseek_available()) {
         $suggestion = 'DeepSeek is not configured.';
@@ -71,7 +72,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 30) =
         }
         $system = 'You help maintain a website security and privacy scanner. Based on aggregate finding counts from its archive of scans, suggest whether existing rules should change severity, be refined to avoid false positives, or whether new deterministic checks should be hardcoded. Be concrete and brief. Return a JSON array of objects: {"title": "...", "kind": "new-check|severity|false-positive", "why": "...", "rule": "..."}';
         $chat = deepseek_chat($system, implode("\n", $lines), 2000, 0.3, true);
-        $suggestion = !empty($chat['ok']) ? (string) ($chat['text'] ?? '') : ('DeepSeek error: ' . (string) ($chat['error'] ?? 'unknown'));
+        if (!empty($chat['ok'])) {
+            $raw = (string) ($chat['text'] ?? '');
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                if (isset($decoded['findings']) && is_array($decoded['findings'])) {
+                    $decoded = $decoded['findings'];
+                }
+                if (array_is_list($decoded) && $decoded !== [] && is_array($decoded[0] ?? null)) {
+                    $suggestionItems = $decoded;
+                } else {
+                    $suggestion = $raw;
+                }
+            } else {
+                $suggestion = $raw;
+            }
+        } else {
+            $suggestion = 'DeepSeek error: ' . (string) ($chat['error'] ?? 'unknown');
+        }
     }
 }
 
@@ -110,7 +128,27 @@ render_head('Insights');
         <button type="submit" name="action" value="suggest" class="primary">Ask DeepSeek for rule suggestions</button>
     </form>
 
-    <?php if ($suggestion !== ''): ?>
+    <?php if ($suggestionItems !== []): ?>
+        <h2>Suggestions <span class="hint">(AI-generated — review against the code before acting)</span></h2>
+        <ul class="findings">
+            <?php foreach ($suggestionItems as $s): ?>
+                <?php
+                $kind = html_entity_decode((string) ($s['kind'] ?? 'suggestion'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $title = html_entity_decode((string) ($s['title'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $why = html_entity_decode((string) ($s['why'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $rule = html_entity_decode((string) ($s['rule'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                ?>
+                <li class="finding sev-info">
+                    <div class="f-head">
+                        <span class="badge sev-info"><?= e($kind) ?></span>
+                        <span><?= e($title) ?></span>
+                    </div>
+                    <?php if ($why !== ''): ?><div class="f-detail"><?= e($why) ?></div><?php endif; ?>
+                    <?php if ($rule !== ''): ?><div class="f-fix"><strong>Rule: </strong><?= e($rule) ?></div><?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php elseif ($suggestion !== ''): ?>
         <h2>Suggestions</h2>
         <pre class="mono"><?= e($suggestion) ?></pre>
     <?php endif; ?>
