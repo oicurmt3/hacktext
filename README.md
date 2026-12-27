@@ -56,9 +56,9 @@ browser snapshots.
 
 Failures are tracked server-side in a protected `data/errors.log` (last 500
 entries): failed scans, invalid snapshots, PHP warnings/exceptions and browser
-(JavaScript) errors reported by the page. The scanner page shows a notice when
-errors were recorded in the last 24 hours; the admin **Errors** page (footer
-link) lists them newest-first and can clear the log.
+(JavaScript) errors reported by the page. Admins see a notice when errors were
+recorded in the last 24 hours; the admin **Errors** page (linked from `admin.php`)
+lists them newest-first and can clear the log.
 
 ## The DeepSeek AI analyst
 
@@ -93,6 +93,17 @@ or run:
 php -S 127.0.0.1:8090 -t .
 ```
 
+## Access, credits and the admin page
+
+The scanner is public. Each visitor (a long-lived `ht_visitor` cookie) gets
+**one free scan**. After that a **Stripe Checkout payment of $10 AUD adds 10
+scans** (paid via `pay.php`; credits are stored per visitor in
+`data/visitors.json`). History is per-visitor.
+
+The hidden admin page is `admin.php` (not linked anywhere; `noindex`). Log in
+with `ADMIN_PASSWORD` and scans from that browser are unlimited. `login.php`
+now just redirects to the scanner.
+
 ## Configuration
 
 Secrets are read server-side from `~/.dsh/.env` and are never printed or sent
@@ -101,11 +112,12 @@ to the browser:
 ```
 DEEPSEEK_API_KEY=...
 ADMIN_PASSWORD=...
+STRIPE_SECRET_KEY=sk_live_...
 ```
 
 - `DEEPSEEK_API_KEY` enables the AI analysis.
-- `ADMIN_PASSWORD` enables the login gate. When it is set the scanner requires
-  a login; when it is empty the app is open (handy for local dev).
+- `ADMIN_PASSWORD` is the password for the hidden admin page (`admin.php`).
+- `STRIPE_SECRET_KEY` enables the $10 / 10-scan Stripe Checkout payments.
 
 Per-server overrides go in `inc/config.local.php` (git-ignored and blocked by
 `.htaccess`). On the live server that file also sets `block_private_ips => true`,
@@ -124,6 +136,10 @@ bundled at `inc/cacert.pem`.
 - `inc/scanner.php` - all the checks.
 - `inc/deepseek.php` - the DeepSeek analyst.
 - `inc/history.php` - scan-history storage.
+- `inc/credits.php` - visitor cookie, free scan + paid credits.
+- `inc/stripe.php` - Stripe Checkout helper.
+- `pay.php` - buy 10 scans for $10 (Stripe Checkout) and verify the payment.
+- `admin.php` - hidden password-protected admin page (unlimited scans + stats).
 - `data/` - history file (denied by `.htaccess`).
 - `assets/` - styles and the safe (textContent-only) renderer.
 - `extension/` - Chrome/Edge cookie helper (load unpacked; see its README).

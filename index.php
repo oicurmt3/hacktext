@@ -5,9 +5,9 @@ require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/http.php';
 require __DIR__ . '/inc/deepseek.php';
 
-require_admin();
-
 $aiAvailable = deepseek_available();
+visitor_id();               // create the visitor cookie before any output
+$access = visitor_summary();
 
 $bookmarklet = <<<'JS'
 javascript:(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const s=JSON.stringify({url:location.href,final_url:r.url,status:r.status,headers:h,body:await r.text(),cookies:document.cookie});try{await navigator.clipboard.writeText(s);alert('HackText capture copied ('+s.length+' chars). Paste it into HackText -> Manual assist -> press Scan.')}catch(x){prompt('Copy this capture JSON:',s)}}catch(e){alert('HackText capture failed: '+e)}})()
@@ -20,7 +20,7 @@ render_head('Scanner');
 </section>
 
 <?php $recentErrors = ht_error_count_since(86400); ?>
-<?php if ($recentErrors > 0): ?>
+<?php if ($recentErrors > 0 && admin_enabled() && admin_authed()): ?>
     <p class="notice"><a href="errors.php"><?= (int) $recentErrors ?> error<?= $recentErrors === 1 ? '' : 's' ?> recorded in the last 24 hours — view errors &amp; notices</a></p>
 <?php endif; ?>
 
@@ -75,6 +75,17 @@ render_head('Scanner');
             <input type="checkbox" name="confirm" id="opt-confirm">
             <span>I own this site, or I have explicit permission to test it.</span>
         </label>
+
+        <p class="access-status" id="access-status">
+            <?php if ($access['unlimited']): ?>
+                Admin — unlimited scans.
+            <?php elseif ($access['remaining'] > 0): ?>
+                <?= (int) $access['remaining'] ?> scan<?= $access['remaining'] === 1 ? '' : 's' ?> remaining.
+                <a href="pay.php">Buy 10 for $10</a>
+            <?php else: ?>
+                No scans left. <a href="pay.php">Buy 10 scans for $10</a>
+            <?php endif; ?>
+        </p>
 
         <button type="submit" id="scan-button" class="primary">Scan</button>
     </form>

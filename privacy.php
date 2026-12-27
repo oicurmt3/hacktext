@@ -8,9 +8,19 @@ render_head('Privacy policy');
 <section class="privacy">
     <h1>Privacy policy</h1>
     <p>
-        HackText is a private security-and-privacy scanner. It sets no visitor
-        cookies (only the owner's login session), runs no analytics, and tracks
-        no one.
+        HackText is a security-and-privacy scanner. It runs no analytics and
+        tracks no one. It sets one small cookie (<code>ht_visitor</code>) to
+        remember your free scan and any scans you buy, plus a session cookie
+        if you log in as an admin.
+    </p>
+
+    <h2>Scans, credits and payments</h2>
+    <p>
+        Each visitor gets one free scan. After that, scans are bought in packs
+        of 10 for $10 AUD through Stripe Checkout. Stripe handles the card
+        details; HackText never sees them. We store the Stripe Checkout session
+        id and your remaining scan count, tied to the <code>ht_visitor</code>
+        cookie.
     </p>
 
     <h2>What happens when you run a scan</h2>

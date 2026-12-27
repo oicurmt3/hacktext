@@ -54,6 +54,7 @@ function history_save(array $result): string
     $entry = $result;
     $entry['id'] = $id;
     $entry['ts'] = time();
+    $entry['owner'] = function_exists('visitor_id') ? visitor_id() : '';
     $entries = history_load();
     array_unshift($entries, $entry);
     history_write(array_slice($entries, 0, 50));

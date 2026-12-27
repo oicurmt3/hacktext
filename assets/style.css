@@ -339,3 +339,7 @@ button.secondary:hover { background: var(--border); }
 /* Site quality */
 .quality { margin-top: 28px; }
 .quality-score { font-weight: 600; margin: 4px 0 12px; }
+
+/* Scan credits */
+.access-status { margin: 0; font-size: 14px; color: var(--muted); }
+.access-status a { font-weight: 600; }

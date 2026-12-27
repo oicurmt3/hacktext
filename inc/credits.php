@@ -1,0 +1,218 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Visitors and scan credits.
+ *
+ * Each visitor gets one free scan. After that, a Stripe payment buys 10 more
+ * scans. The visitor is identified by a long-lived cookie; the records live in
+ * a protected data/ file. A logged-in admin is unlimited.
+ */
+
+const HT_VISITOR_COOKIE = 'ht_visitor';
+const HT_FREE_GOES = 1;
+const HT_GOES_PER_PURCHASE = 10;
+const HT_PRICE_CENTS = 1000;       // $10.00
+const HT_PRICE_CURRENCY = 'aud';
+
+function ht_visitors_file(): string
+{
+    return dirname(__DIR__) . '/data/visitors.json';
+}
+
+function ht_visitors_load(): array
+{
+    $file = ht_visitors_file();
+    if (!is_file($file)) {
+        return [];
+    }
+    $data = json_decode((string) @file_get_contents($file), true);
+    return is_array($data) ? $data : [];
+}
+
+function ht_visitors_save(array $data): void
+{
+    $file = ht_visitors_file();
+    $dir = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (!is_string($json)) {
+        $json = '{}';
+    }
+    @file_put_contents($file, $json, LOCK_EX);
+}
+
+/** The current visitor's id — created (and cookie set) on first use. */
+function visitor_id(): string
+{
+    static $id = null;
+    if ($id !== null) {
+        return $id;
+    }
+    $cookie = (string) ($_COOKIE[HT_VISITOR_COOKIE] ?? '');
+    if (preg_match('~^[a-f0-9]{32}$~', $cookie) === 1) {
+        $id = $cookie;
+        return $id;
+    }
+    $id = bin2hex(random_bytes(16));
+    if (!headers_sent()) {
+        setcookie(HT_VISITOR_COOKIE, $id, [
+            'expires' => time() + 86400 * 365,
+            'path' => '/',
+            'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+    $_COOKIE[HT_VISITOR_COOKIE] = $id;
+    return $id;
+}
+
+function visitor_default_record(): array
+{
+    return ['created' => time(), 'free_used' => false, 'credits' => 0, 'paid_sessions' => [], 'pending_sessions' => []];
+}
+
+function visitor_record(): array
+{
+    $all = ht_visitors_load();
+    $rec = $all[visitor_id()] ?? visitor_default_record();
+    return array_merge(visitor_default_record(), is_array($rec) ? $rec : []);
+}
+
+/** Read-modify-write a visitor's record under a file lock. */
+function visitor_update(callable $fn): mixed
+{
+    $file = ht_visitors_file();
+    $dir = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $fp = @fopen($file, 'c+');
+    if ($fp === false) {
+        return null;
+    }
+    flock($fp, LOCK_EX);
+    $raw = stream_get_contents($fp);
+    $all = json_decode((string) $raw, true);
+    if (!is_array($all)) {
+        $all = [];
+    }
+    $vid = visitor_id();
+    $rec = array_merge(visitor_default_record(), is_array($all[$vid] ?? null) ? $all[$vid] : []);
+    $rec['last_seen'] = time();
+    $result = $fn($rec);
+    $all[$vid] = $rec;
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, (string) json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    fflush($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    return $result;
+}
+
+/** Unlimited if a logged-in admin (and the admin password is configured). */
+function visitor_is_admin(): bool
+{
+    return admin_enabled() && admin_authed();
+}
+
+/** Summary for the UI / API. */
+function visitor_summary(): array
+{
+    if (visitor_is_admin()) {
+        return ['unlimited' => true, 'free' => false, 'credits' => 0, 'remaining' => -1];
+    }
+    $rec = visitor_record();
+    $free = empty($rec['free_used']);
+    $credits = max(0, (int) ($rec['credits'] ?? 0));
+    return ['unlimited' => false, 'free' => $free, 'credits' => $credits, 'remaining' => ($free ? HT_FREE_GOES : 0) + $credits];
+}
+
+/** Can this visitor run a scan right now? */
+function visitor_may_scan(): bool
+{
+    if (visitor_is_admin()) {
+        return true;
+    }
+    $s = visitor_summary();
+    return $s['remaining'] > 0;
+}
+
+/**
+ * Consume one go. Returns true if a go was available (and is now spent).
+ * Admin scans cost nothing.
+ */
+function visitor_consume_go(): bool
+{
+    if (visitor_is_admin()) {
+        return true;
+    }
+    $ok = visitor_update(static function (array &$rec): bool {
+        if (empty($rec['free_used'])) {
+            $rec['free_used'] = true;
+            return true;
+        }
+        $credits = (int) ($rec['credits'] ?? 0);
+        if ($credits > 0) {
+            $rec['credits'] = $credits - 1;
+            return true;
+        }
+        return false;
+    });
+    return $ok === true;
+}
+
+/** Give back a go (e.g. the scan failed before it could run). */
+function visitor_refund_go(): void
+{
+    if (visitor_is_admin()) {
+        return;
+    }
+    visitor_update(static function (array &$rec): void {
+        $rec['credits'] = (int) ($rec['credits'] ?? 0) + 1;
+        if (!empty($rec['free_used'])) {
+            // The consumed go was the free one — restore it as a credit instead.
+            // (A credit is equivalent, so simply leave free_used as-is.)
+        }
+    });
+}
+
+/** Add credits for a paid Stripe Checkout session (once only). */
+function visitor_credit_session(string $sessionId): bool
+{
+    $sessionId = trim($sessionId);
+    if ($sessionId === '') {
+        return false;
+    }
+    $added = visitor_update(static function (array &$rec) use ($sessionId): bool {
+        $done = is_array($rec['paid_sessions'] ?? null) ? $rec['paid_sessions'] : [];
+        if (in_array($sessionId, $done, true)) {
+            return false;
+        }
+        $rec['credits'] = (int) ($rec['credits'] ?? 0) + HT_GOES_PER_PURCHASE;
+        $done[] = $sessionId;
+        $rec['paid_sessions'] = array_slice($done, -50);
+        $pending = is_array($rec['pending_sessions'] ?? null) ? $rec['pending_sessions'] : [];
+        $rec['pending_sessions'] = array_values(array_filter($pending, static fn ($s) => $s !== $sessionId));
+        return true;
+    });
+    return $added === true;
+}
+
+function visitor_add_pending_session(string $sessionId): void
+{
+    if ($sessionId === '') {
+        return;
+    }
+    visitor_update(static function (array &$rec) use ($sessionId): void {
+        $pending = is_array($rec['pending_sessions'] ?? null) ? $rec['pending_sessions'] : [];
+        if (!in_array($sessionId, $pending, true)) {
+            $pending[] = $sessionId;
+        }
+        $rec['pending_sessions'] = array_slice($pending, -10);
+    });
+}

@@ -3,8 +3,6 @@ declare(strict_types=1);
 
 require __DIR__ . '/inc/bootstrap.php';
 
-require_admin(true);
-
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     json_out(['ok' => false, 'error' => 'Send a POST request.'], 405);
 }

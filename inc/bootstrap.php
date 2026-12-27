@@ -9,6 +9,7 @@ $GLOBALS['app_config'] = require __DIR__ . '/config.php';
 
 require __DIR__ . '/errors.php';
 ht_install_error_tracking();
+require __DIR__ . '/credits.php';
 
 date_default_timezone_set((string) ($GLOBALS['app_config']['timezone'] ?? 'Australia/Perth'));
 
@@ -82,7 +83,7 @@ function require_admin(bool $json = false): void
         echo json_encode(['ok' => false, 'error' => 'Log in first.']);
         exit;
     }
-    header('Location: login.php');
+    header('Location: admin.php');
     exit;
 }
 
@@ -197,7 +198,7 @@ function render_head(string $title): void
         </a>
         <p class="brand-tag"><?= e($tagline) ?></p>
         <?php if (admin_enabled() && admin_authed()): ?>
-            <a class="logout" href="login.php?logout=1">Log out</a>
+            <a class="logout" href="admin.php?logout=1">Log out</a>
         <?php endif; ?>
     </div>
 </header>
@@ -217,7 +218,6 @@ function render_foot(): void
             detection probes (no exploit payloads, no data is taken or stored).
             <a href="help.php">How it scans</a> ·
             <a href="audit.php">Security checklist</a> ·
-            <a href="errors.php">Errors</a> ·
             <a href="privacy.php">Privacy policy</a>
         </p>
     </div>

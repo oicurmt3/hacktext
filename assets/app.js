@@ -225,6 +225,7 @@
     function render(data) {
         clearReport();
         lastData = data;
+        if (data.access) updateAccess(data.access);
         if (data.tls_error) { showError('TLS problem: ' + data.message); return; }
         if (!data.ok) { showError(data.error || 'Scan failed.'); return; }
 
@@ -252,6 +253,27 @@
         p.append(a);
         card.append(p);
         return card;
+    }
+
+    function updateAccess(access) {
+        const box = document.getElementById('access-status');
+        if (!box || !access) return;
+        box.replaceChildren();
+        if (access.unlimited) {
+            box.textContent = 'Admin — unlimited scans.';
+            return;
+        }
+        if (access.remaining > 0) {
+            box.append(document.createTextNode(access.remaining + ' scan' + (access.remaining === 1 ? '' : 's') + ' remaining. '));
+            const a = el('a', null, 'Buy 10 for $10');
+            a.href = 'pay.php';
+            box.append(a);
+            return;
+        }
+        box.append(document.createTextNode('No scans left. '));
+        const a = el('a', null, 'Buy 10 scans for $10');
+        a.href = 'pay.php';
+        box.append(a);
     }
 
     function progressCycle() {
@@ -403,7 +425,6 @@
     async function loadHistory() {
         try {
             const r = await fetch('history.php');
-            if (r.status === 401) { window.location.href = 'login.php'; return; }
             const d = await r.json();
             renderHistory(d.entries || []);
         } catch (e) { /* history is optional */ }
@@ -478,10 +499,6 @@
                 const body = new FormData(form);
                 if (mode === 'cookies') body.set('cookies', capture);
                 resp = await fetch('scan.php', { method: 'POST', body: body });
-            }
-            if (resp.status === 401) {
-                window.location.href = 'login.php';
-                return;
             }
             const data = await resp.json().catch(function () { return null; });
             if (!data) {
