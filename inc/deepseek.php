@@ -123,32 +123,32 @@ function deepseek_parse(string $body, int $status, string $transportError): arra
     $fail = static fn (string $error): array => ['ok' => false, 'text' => '', 'error' => $error, 'usage' => []];
 
     if ($transportError !== '' && $body === '') {
-        return $fail('DeepSeek could not be reached. Check the server connection and try again.');
+        return $fail('The AI service could not be reached. Check the server connection and try again.');
     }
     $data = json_decode($body, true);
     if (!is_array($data)) {
-        return $fail('DeepSeek returned an unreadable response (HTTP ' . $status . ').');
+        return $fail('The AI service returned an unreadable response (HTTP ' . $status . ').');
     }
     if ($status === 401 || $status === 403) {
-        return $fail('The DeepSeek key was rejected. Check the key in the server configuration.');
+        return $fail('The AI service rejected its key. Check the configuration.');
     }
     if ($status === 402) {
-        return $fail('The DeepSeek account is out of credit.');
+        return $fail('The AI service account is out of credit.');
     }
     if ($status === 429) {
-        return $fail('DeepSeek is rate-limiting requests right now. Try again in a minute.');
+        return $fail('The AI service is rate-limiting requests right now. Try again in a minute.');
     }
     if ($status >= 500) {
-        return $fail('DeepSeek is unavailable right now (HTTP ' . $status . '). Try again shortly.');
+        return $fail('The AI service is unavailable right now (HTTP ' . $status . '). Try again shortly.');
     }
 
     $content = $data['choices'][0]['message']['content'] ?? null;
     if (!is_string($content) || trim($content) === '') {
         $apiMessage = (string) ($data['error']['message'] ?? '');
-        return $fail(trim('DeepSeek did not return text. ' . mb_substr($apiMessage, 0, 180, 'UTF-8')));
+        return $fail(trim('The AI service did not return text. ' . mb_substr($apiMessage, 0, 180, 'UTF-8')));
     }
     if (($data['choices'][0]['finish_reason'] ?? '') === 'length') {
-        return $fail('The DeepSeek reply was cut off, so it was not used.');
+        return $fail('The AI reply was cut off, so it was not used.');
     }
     $content = trim($content);
     $content = preg_replace('~^```(?:json)?\s*~i', '', $content) ?? $content;
@@ -165,12 +165,12 @@ function deepseek_parse(string $body, int $status, string $transportError): arra
 function deepseek_chat(string $system, string $user, int $maxTokens = 4000, float $temperature = 0.2, bool $json = true): array
 {
     if (!deepseek_available()) {
-        return ['ok' => false, 'text' => '', 'error' => 'The DeepSeek key is not configured on this server.'];
+        return ['ok' => false, 'text' => '', 'error' => 'The AI service is not configured on this server.'];
     }
     $settings = deepseek_settings();
     $payload = deepseek_payload($system, $user, $maxTokens, $temperature, ['json' => $json]);
     if ($payload === '') {
-        return ['ok' => false, 'text' => '', 'error' => 'The DeepSeek request could not be encoded.'];
+        return ['ok' => false, 'text' => '', 'error' => 'The AI request could not be encoded.'];
     }
     [$body, $status, $transportError] = deepseek_send($settings['endpoint'], $settings['api_key'], $payload, $settings['timeout'], $settings['ca_bundle']);
     if (($body === '' || $status === 429 || $status >= 500)) {
@@ -217,7 +217,7 @@ function analyze_with_deepseek(array $ctx, array $groups, array $counts): array
     ];
 
     if (!$result['available']) {
-        $result['error'] = 'The DeepSeek key is not configured on this server (set DEEPSEEK_API_KEY in ~/.dsh/.env).';
+        $result['error'] = 'The AI service is not configured on this server.';
         return $result;
     }
 

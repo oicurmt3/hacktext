@@ -196,7 +196,7 @@ function render_head(string $title): void
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="<?= e($appName) ?>">
 <title><?= e($title) ?> · <?= e($appName) ?></title>
-<meta name="description" content="Security and privacy scanner for sites you own. Checks HTTPS, headers, cookies, exposed files and trackers, with optional DeepSeek AI analysis.">
+<meta name="description" content="Security and privacy scanner for sites you own. Checks HTTPS, headers, cookies, exposed files and trackers, with optional AI analysis.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
 <link rel="stylesheet" href="<?= e(asset('style.css')) ?>">
 </head>

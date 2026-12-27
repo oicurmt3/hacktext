@@ -14,7 +14,7 @@ render_head('How it scans');
         graded high / medium / low / info (or shown as a green pass).
     </p>
     <p>
-        <strong>Scan options:</strong> <em>AI analysis</em> asks DeepSeek for a second opinion;
+        <strong>Scan options:</strong> <em>AI analysis</em> asks AI for a second opinion;
         <em>active detection</em> runs the safe injection probes; <em>browser User-Agent</em>
         presents the scanner as a desktop browser (browser headers, a per-scan cookie jar, gzip
         decoding), which can get past bot-management (Cloudflare/Akamai) responses that differ

@@ -56,7 +56,7 @@ $suggestion = '';
 $suggestionItems = [];
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 30) === 'suggest') {
     if (!deepseek_available()) {
-        $suggestion = 'DeepSeek is not configured.';
+        $suggestion = 'AI is not configured.';
     } else {
         $lines = [];
         $lines[] = 'Archived scans: ' . $total . '; distinct sites: ' . count($hosts) . '; average security score: ' . $avg;
@@ -88,7 +88,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 30) =
                 $suggestion = $raw;
             }
         } else {
-            $suggestion = 'DeepSeek error: ' . (string) ($chat['error'] ?? 'unknown');
+            $suggestion = 'AI error: ' . (string) ($chat['error'] ?? 'unknown');
         }
     }
 }
@@ -125,7 +125,7 @@ render_head('Insights');
     <?php endif; ?>
 
     <form method="post" action="insights.php">
-        <button type="submit" name="action" value="suggest" class="primary">Ask DeepSeek for rule suggestions</button>
+        <button type="submit" name="action" value="suggest" class="primary">Ask AI for rule suggestions</button>
     </form>
 
     <?php if ($suggestionItems !== []): ?>

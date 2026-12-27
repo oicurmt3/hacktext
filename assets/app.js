@@ -187,10 +187,10 @@
 
     function renderAi(ai, groups) {
         const section = el('section', 'ai');
-        section.append(el('h2', null, 'DeepSeek AI analysis'));
+        section.append(el('h2', null, 'AI analysis'));
 
         if (!ai.available) {
-            section.append(el('p', 'ai-warn', ai.error || 'DeepSeek is not configured.'));
+            section.append(el('p', 'ai-warn', ai.error || 'AI is not configured.'));
             return section;
         }
         if (!ai.ok) {
@@ -293,7 +293,7 @@
             'Checking headers, cookies and ports…',
             'Probing for exposed files…',
             'Running safe injection tests…',
-            'Asking the DeepSeek AI…',
+            'Asking the AI…',
         ];
         let i = 0;
         progressText.textContent = steps[0];
@@ -341,7 +341,7 @@
 
         const ai = data.ai;
         if (ai && ai.enabled && ai.ok) {
-            L.push('[DeepSeek AI analysis]');
+            L.push('[AI analysis]');
             if (ai.summary) L.push(ai.summary);
             if (ai.security && ai.security.length) {
                 L.push('Security risks:');

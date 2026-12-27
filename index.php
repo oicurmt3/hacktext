@@ -38,10 +38,10 @@ render_head('Scanner');
                 <input type="checkbox" name="ai" id="opt-ai" checked>
                 <span>AI analysis</span>
                 <?php if (!$aiAvailable): ?>
-                    <small class="warn">No DEEPSEEK_API_KEY found in ~/.dsh/.env - the AI step will be skipped.</small>
+                    <small class="warn">AI is not configured on this server - the AI step will be skipped.</small>
                 <?php endif; ?>
             </label>
-            <p class="hint option-hint">AI analysis sends a sanitised page summary to DeepSeek. <a href="privacy.php">Privacy policy</a>.</p>
+            <p class="hint option-hint">AI analysis sends a sanitised page summary to an AI service. <a href="privacy.php">Privacy policy</a>.</p>
             <label class="option">
                 <input type="checkbox" name="active" id="opt-active" checked>
                 <span>Run active detection tests (safe - inert marker and single quote only)</span>
