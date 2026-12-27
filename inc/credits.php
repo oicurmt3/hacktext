@@ -70,7 +70,7 @@ function visitor_id(): string
 
 function visitor_default_record(): array
 {
-    return ['created' => time(), 'free_used' => false, 'credits' => 0, 'paid_sessions' => [], 'pending_sessions' => []];
+    return ['created' => time(), 'free_used' => false, 'credits' => 0, 'paid_sessions' => [], 'pending_sessions' => [], 'credit_lots' => []];
 }
 
 function visitor_record(): array
@@ -113,7 +113,7 @@ function visitor_update(callable $fn): mixed
 }
 
 /** Add credits to a specific visitor id (used when an admin approves a manual payment). */
-function visitor_add_credits_for(string $visitorId, int $credits): bool
+function visitor_add_credits_for(string $visitorId, int $credits, string $purchaseId = '', string $provider = 'manual'): bool
 {
     if ($credits <= 0 || !preg_match('~^[a-f0-9]{32}$~', $visitorId)) {
         return false;
@@ -134,6 +134,11 @@ function visitor_add_credits_for(string $visitorId, int $credits): bool
     }
     $rec = array_merge(visitor_default_record(), is_array($all[$visitorId] ?? null) ? $all[$visitorId] : []);
     $rec['credits'] = (int) ($rec['credits'] ?? 0) + $credits;
+    if ($purchaseId !== '') {
+        $lots = is_array($rec['credit_lots'] ?? null) ? $rec['credit_lots'] : [];
+        $lots[] = ['id' => $purchaseId, 'provider' => $provider, 'remaining' => $credits];
+        $rec['credit_lots'] = array_slice($lots, -100);
+    }
     $rec['last_seen'] = time();
     $all[$visitorId] = $rec;
     ftruncate($fp, 0);
@@ -180,6 +185,7 @@ function visitor_may_scan(): bool
 function visitor_consume_go(): bool
 {
     $GLOBALS['ht_scan_credit_kind'] = 'none';
+    $GLOBALS['ht_scan_credit_purchase'] = '';
     if (visitor_is_admin()) {
         $GLOBALS['ht_scan_credit_kind'] = 'admin';
         return true;
@@ -187,7 +193,8 @@ function visitor_consume_go(): bool
     $kind = 'none';
     $before = 0;
     $after = 0;
-    $ok = visitor_update(static function (array &$rec) use (&$kind, &$before, &$after): bool {
+    $source = '';
+    $ok = visitor_update(static function (array &$rec) use (&$kind, &$before, &$after, &$source): bool {
         $before = (int) ($rec['credits'] ?? 0);
         if (empty($rec['free_used'])) {
             if (ht_free_claim_try()) {
@@ -200,6 +207,22 @@ function visitor_consume_go(): bool
             $rec['free_used'] = true;
         }
         if ($before > 0) {
+            $lots = is_array($rec['credit_lots'] ?? null) ? $rec['credit_lots'] : [];
+            $tracked = 0;
+            foreach ($lots as $lot) {
+                $tracked += max(0, (int) ($lot['remaining'] ?? 0));
+            }
+            if ($before <= $tracked) {
+                foreach ($lots as $li => $lot) {
+                    $remaining = (int) ($lot['remaining'] ?? 0);
+                    if ($remaining > 0) {
+                        $lots[$li]['remaining'] = $remaining - 1;
+                        $source = (string) ($lot['id'] ?? '');
+                        break;
+                    }
+                }
+                $rec['credit_lots'] = $lots;
+            }
             $rec['credits'] = $before - 1;
             $kind = 'paid';
             $after = $before - 1;
@@ -211,8 +234,9 @@ function visitor_consume_go(): bool
         return false;
     }
     $GLOBALS['ht_scan_credit_kind'] = $kind;
+    $GLOBALS['ht_scan_credit_purchase'] = $source;
     if ($kind === 'paid') {
-        ht_activity_log('credit.paid_scan_spent', ['visitor' => visitor_id(), 'credits_before' => $before, 'credits_after' => $after]);
+        ht_activity_log('credit.paid_scan_spent', ['visitor' => visitor_id(), 'credits_before' => $before, 'credits_after' => $after, 'purchase_id' => $source]);
     }
     return true;
 }
@@ -225,17 +249,28 @@ function visitor_refund_go(): void
     }
     $before = 0;
     $after = 0;
-    visitor_update(static function (array &$rec) use (&$before, &$after): void {
+    $source = (string) ($GLOBALS['ht_scan_credit_purchase'] ?? '');
+    visitor_update(static function (array &$rec) use (&$before, &$after, $source): void {
         $before = (int) ($rec['credits'] ?? 0);
         $rec['credits'] = $before + 1;
         $after = $before + 1;
+        if ($source !== '') {
+            $lots = is_array($rec['credit_lots'] ?? null) ? $rec['credit_lots'] : [];
+            foreach ($lots as $li => $lot) {
+                if ((string) ($lot['id'] ?? '') === $source) {
+                    $lots[$li]['remaining'] = (int) ($lot['remaining'] ?? 0) + 1;
+                    $rec['credit_lots'] = $lots;
+                    break;
+                }
+            }
+        }
         if (!empty($rec['free_used'])) {
             // The consumed go was the free one — restore it as a credit instead.
             // (A credit is equivalent, so simply leave free_used as-is.)
         }
     });
     if (($GLOBALS['ht_scan_credit_kind'] ?? '') === 'paid') {
-        ht_activity_log('credit.paid_scan_refunded', ['visitor' => visitor_id(), 'credits_before' => $before, 'credits_after' => $after]);
+        ht_activity_log('credit.paid_scan_refunded', ['visitor' => visitor_id(), 'credits_before' => $before, 'credits_after' => $after, 'purchase_id' => $source]);
     }
 }
 
@@ -275,6 +310,9 @@ function visitor_credit_session_for(string $visitorId, string $sessionId, ?int $
     }
     $grant = ($credits !== null && $credits > 0) ? $credits : stripe_credits();
     $rec['credits'] = (int) ($rec['credits'] ?? 0) + $grant;
+    $lots = is_array($rec['credit_lots'] ?? null) ? $rec['credit_lots'] : [];
+    $lots[] = ['id' => $sessionId, 'provider' => 'stripe', 'remaining' => $grant];
+    $rec['credit_lots'] = array_slice($lots, -100);
     $done[] = $sessionId;
     $rec['paid_sessions'] = array_slice($done, -50);
     $pending = is_array($rec['pending_sessions'] ?? null) ? $rec['pending_sessions'] : [];

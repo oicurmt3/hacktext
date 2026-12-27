@@ -32,9 +32,10 @@ if (!visitor_consume_go()) {
     ], 402);
 }
 $paidScan = (($GLOBALS['ht_scan_credit_kind'] ?? '') === 'paid');
+$purchaseId = (string) ($GLOBALS['ht_scan_credit_purchase'] ?? '');
 
 if ($paidScan) {
-    ht_activity_log('credit.paid_scan_started', ['visitor' => visitor_id(), 'kind' => 'snapshot', 'url' => (string) ($snap['url'] ?? ''), 'ai' => !empty($_POST['ai']), 'status' => (int) ($snap['status'] ?? 0)]);
+    ht_activity_log('credit.paid_scan_started', ['visitor' => visitor_id(), 'kind' => 'snapshot', 'url' => (string) ($snap['url'] ?? ''), 'ai' => !empty($_POST['ai']), 'status' => (int) ($snap['status'] ?? 0), 'purchase_id' => $purchaseId]);
 }
 
 try {
@@ -42,7 +43,7 @@ try {
 } catch (Throwable $e) {
     visitor_refund_go();
     if ($paidScan) {
-        ht_activity_log('credit.paid_scan_failed', ['visitor' => visitor_id(), 'kind' => 'snapshot', 'url' => (string) ($snap['url'] ?? ''), 'error' => get_class($e) . ': ' . $e->getMessage(), 'refunded' => true]);
+        ht_activity_log('credit.paid_scan_failed', ['visitor' => visitor_id(), 'kind' => 'snapshot', 'url' => (string) ($snap['url'] ?? ''), 'error' => get_class($e) . ': ' . $e->getMessage(), 'refunded' => true, 'purchase_id' => $purchaseId]);
     }
     ht_error_log('snapshot', get_class($e) . ': ' . $e->getMessage(), [
         'url' => (string) ($snap['url'] ?? ''),
@@ -54,7 +55,7 @@ try {
 if (empty($result['ok'])) {
     visitor_refund_go();
     if ($paidScan) {
-        ht_activity_log('credit.paid_scan_failed', ['visitor' => visitor_id(), 'kind' => 'snapshot', 'url' => (string) ($snap['url'] ?? ''), 'error' => (string) ($result['error'] ?? 'Snapshot failed'), 'refunded' => true]);
+        ht_activity_log('credit.paid_scan_failed', ['visitor' => visitor_id(), 'kind' => 'snapshot', 'url' => (string) ($snap['url'] ?? ''), 'error' => (string) ($result['error'] ?? 'Snapshot failed'), 'refunded' => true, 'purchase_id' => $purchaseId]);
     }
     ht_error_log('snapshot', (string) ($result['error'] ?? 'Snapshot failed'), ['url' => (string) ($snap['url'] ?? '')]);
 } else {
@@ -69,7 +70,7 @@ if (empty($result['ok'])) {
                 }
             }
         }
-        ht_activity_log('credit.paid_scan_result', ['visitor' => visitor_id(), 'kind' => 'snapshot', 'ok' => true, 'url' => (string) ($snap['url'] ?? ''), 'final_url' => (string) ($result['target']['final_url'] ?? ''), 'score' => (int) ($result['score'] ?? 0), 'grade' => (string) ($result['grade'] ?? ''), 'counts' => $result['counts'] ?? [], 'quality_score' => (int) ($result['quality']['score'] ?? 0), 'history_id' => $result['history_id'], 'issues' => $issues, 'duration' => $result['meta']['duration'] ?? null, 'ai_enabled' => !empty($result['ai']['enabled']), 'ai_ok' => !empty($result['ai']['ok']), 'blocked' => !empty($result['blocked'])]);
+        ht_activity_log('credit.paid_scan_result', ['visitor' => visitor_id(), 'kind' => 'snapshot', 'ok' => true, 'url' => (string) ($snap['url'] ?? ''), 'final_url' => (string) ($result['target']['final_url'] ?? ''), 'score' => (int) ($result['score'] ?? 0), 'grade' => (string) ($result['grade'] ?? ''), 'counts' => $result['counts'] ?? [], 'quality_score' => (int) ($result['quality']['score'] ?? 0), 'history_id' => $result['history_id'], 'issues' => $issues, 'duration' => $result['meta']['duration'] ?? null, 'ai_enabled' => !empty($result['ai']['enabled']), 'ai_ok' => !empty($result['ai']['ok']), 'blocked' => !empty($result['blocked']), 'purchase_id' => $purchaseId]);
     }
 }
 $result['access'] = visitor_summary();

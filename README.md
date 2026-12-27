@@ -186,6 +186,12 @@ spending **paid** credits — each credit spent/refunded plus the resulting scan
 summary (URL, score, grade, counts, issues, history ID). Free scans and other
 site activity are not logged.
 
+Paid credits are tracked as purchase lots. Each paid scan event (`spent`,
+`started`, `result`, `failed`, `refunded`) carries the `purchase_id` that funded
+it — the Stripe Checkout Session id, or the Buy Now claim id for manual
+purchases. Search the Activity log for a Checkout Session id to see all scans
+that came from that one payment.
+
 The last 10,000 events are kept in the protected `data/activity.log`
 (JSON lines). The page has a filter and **Download JSON** / **Download CSV**
 buttons (downloads are logged too). Every event carries a visitor id and a

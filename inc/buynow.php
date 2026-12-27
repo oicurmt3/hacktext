@@ -100,7 +100,7 @@ function buynow_claim_approve(string $id): bool
         return false;
     }
     $claim = $all[$id];
-    if (!visitor_add_credits_for((string) ($claim['visitor'] ?? ''), (int) ($claim['credits'] ?? 0))) {
+    if (!visitor_add_credits_for((string) ($claim['visitor'] ?? ''), (int) ($claim['credits'] ?? 0), 'buynow:' . $id, 'buynow')) {
         return false;
     }
     $all[$id]['status'] = 'approved';
