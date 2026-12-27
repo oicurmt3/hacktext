@@ -110,7 +110,7 @@ export function create3D(container, data, opts) {
     renderer.setSize(width, height, false);
     renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.0;
 
     const canvas = renderer.domElement;
     canvas.className = 'chart3d-canvas';
@@ -135,10 +135,32 @@ export function create3D(container, data, opts) {
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 300);
     camera.position.set(0, 8.0, 16.0);
 
-    scene.add(new THREE.HemisphereLight(0x88ccff, 0x06121a, 2.0));
-    const dir = new THREE.DirectionalLight(0xffffff, 2.3);
+    scene.add(new THREE.HemisphereLight(0x88ccff, 0x06121a, 1.1));
+    const dir = new THREE.DirectionalLight(0xffffff, 2.0);
     dir.position.set(6, 14, 8);
     scene.add(dir);
+
+    /* tiny procedural environment so the painted metal faces catch light */
+    const envCanvas = document.createElement('canvas');
+    envCanvas.width = 64;
+    envCanvas.height = 32;
+    const ectx = envCanvas.getContext('2d');
+    const eg = ectx.createLinearGradient(0, 0, 0, 32);
+    eg.addColorStop(0, '#7fb0c4');
+    eg.addColorStop(0.45, '#22384a');
+    eg.addColorStop(1, '#0a1118');
+    ectx.fillStyle = eg;
+    ectx.fillRect(0, 0, 64, 32);
+    const egr = ectx.createRadialGradient(48, 10, 0, 48, 10, 12);
+    egr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    egr.addColorStop(1, 'rgba(255,255,255,0)');
+    ectx.fillStyle = egr;
+    ectx.fillRect(0, 0, 64, 32);
+    const env = new THREE.CanvasTexture(envCanvas);
+    env.mapping = THREE.EquirectangularReflectionMapping;
+    env.colorSpace = THREE.SRGBColorSpace;
+    scene.environment = env;
+    scene.environmentIntensity = 0.55;
 
     /* -------------------- starfield -------------------- */
     const starCount = 650;
@@ -187,25 +209,30 @@ export function create3D(container, data, opts) {
     const topApex = new THREE.Vector3(0, TOP_Y, 0);
     const bottomApex = new THREE.Vector3(0, BOTTOM_Y, 0);
 
-    /* the 2k glass triangular faces of the bipyramid */
-    const facePos = [];
-    function addTri(a, b, c) {
-        facePos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    /* opaque powder-coated metal faces: every triangular side is painted its group's score colour */
+    function faceColor(lost) {
+        return new THREE.Color().setHSL(weightHue(Math.min(1, lost / maxLost)) / 360, 0.84, 0.47);
+    }
+    function addFace(a, b, c, color) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z], 3));
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshPhysicalMaterial({
+            color: color, roughness: 0.42, metalness: 0.38,
+            clearcoat: 0.45, clearcoatRoughness: 0.35, flatShading: true,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        prism.add(mesh);
+        return mesh;
     }
     for (let i = 0; i < k; i++) {
         const a = equator[i];
         const b = equator[(i + 1) % k];
-        addTri(a, b, topApex);
-        addTri(a, b, bottomApex);
+        const upperRow = rows[i];
+        const lowerRow = rows[i + k];
+        addFace(a, b, topApex, upperRow ? faceColor(upperRow.lost) : new THREE.Color(0x233844));
+        addFace(a, b, bottomApex, lowerRow ? faceColor(lowerRow.lost) : new THREE.Color(0x233844));
     }
-    const bipyGeo = new THREE.BufferGeometry();
-    bipyGeo.setAttribute('position', new THREE.Float32BufferAttribute(facePos, 3));
-    bipyGeo.computeVertexNormals();
-    const faceMat = new THREE.MeshBasicMaterial({
-        color: NEON.brand, transparent: true, opacity: 0.055,
-        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
-    });
-    prism.add(new THREE.Mesh(bipyGeo, faceMat));
 
     /* glowing bipyramid edges (tubes) + vertex studs */
     const edgeMat = new THREE.MeshBasicMaterial({ color: NEON.brand, transparent: true, opacity: 0.72 });
@@ -437,6 +464,7 @@ export function create3D(container, data, opts) {
                 }
             });
             renderer.dispose();
+            try { env.dispose(); } catch (e) { /* ignore */ }
             try { renderer.forceContextLoss(); } catch (e) { /* ignore */ }
             container.replaceChildren();
         },
