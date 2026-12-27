@@ -64,8 +64,7 @@ admin-only archive of all scans in `data/history.json` (blocked by
 Each report opens with a **Visual overview** drawn with Chart.js (bundled
 locally in `assets/vendor/`, so no CDN request): a score doughnut showing where
 points were lost by severity, a radar chart of points lost per findings group,
-and site-quality bars by area. With two or more scans in this browser's history
-a score-history line chart appears too. The admin scan view shows the same charts.
+and site-quality bars by area. The admin scan view shows the same charts.
 A **View in 3D** button lazy-loads a Three.js "pentagonal bipyramid" (bundled in
 `assets/vendor/three/`): two five-sided pyramids sharing a pentagonal equator —
 10 opaque, powder-coated metal triangular faces, one per findings group (adapts

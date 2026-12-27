@@ -2,8 +2,8 @@
 
 /**
  * Visual overview for a HackText report, drawn with the locally bundled Chart.js.
- * Builds a score doughnut, a category radar, site-quality bars and (when
- * provided) a score-history line. Everything is computed from the result JSON.
+ * Builds a score doughnut, a category radar and site-quality bars.
+ * Everything is computed from the result JSON.
  */
 (function () {
     const WEIGHT = { high: 15, medium: 8, low: 3, info: 1 };
@@ -102,7 +102,7 @@
         return canvas;
     }
 
-    function build(data, opts) {
+    function build(data) {
         if (!window.Chart || !data || !data.counts || !Array.isArray(data.groups)) {
             return null;
         }
@@ -331,121 +331,6 @@
                     },
                 },
             }));
-        }
-
-        /* ---------- 4. Score history (optional, needs >= 2 local scans) ---------- */
-        const hist = (opts && Array.isArray(opts.history)) ? opts.history : null;
-        if (hist && hist.length) {
-            const valid = hist.filter(function (e) {
-                return e && e.ts && isFinite(Number(e.score));
-            }).sort(function (a, b) {
-                return Number(a.ts) - Number(b.ts);
-            });
-
-            const curUrl = String((data.target && data.target.url) || '');
-            const curFinal = String((data.target && data.target.final_url) || '');
-            const isThisUrl = function (e) {
-                const t = (e && e.target) || {};
-                return (curUrl !== '' && String(t.url || '') === curUrl)
-                    || (curFinal !== '' && String(t.final_url || '') === curFinal);
-            };
-            const thisCount = valid.filter(isThisUrl).length;
-
-            if (valid.length >= 2) {
-                const hCard = makeCard('Score history', 'Your recent scans on this browser (last 20).');
-                const hWrap = document.createElement('div');
-                hWrap.className = 'chart-line-wrap';
-                const hCanvas = makeCanvas('chart-history', 'Line chart of your scores over time.');
-                hWrap.append(hCanvas);
-                hCard.append(hWrap);
-
-                const filter = document.createElement('select');
-                filter.className = 'history-filter';
-                filter.id = 'chart-history-filter';
-                filter.setAttribute('aria-label', 'Score history URL filter');
-                const optAll = document.createElement('option');
-                optAll.value = 'all';
-                optAll.textContent = 'All URLs (' + valid.length + ')';
-                const optThis = document.createElement('option');
-                optThis.value = 'this';
-                optThis.textContent = 'This URL only (' + thisCount + ')';
-                filter.append(optAll, optThis);
-                const filterLabel = document.createElement('label');
-                filterLabel.className = 'history-filter-label';
-                filterLabel.htmlFor = 'chart-history-filter';
-                filterLabel.append(document.createTextNode('Show '), filter);
-                hCard.querySelector('figcaption').append(filterLabel);
-
-                const hEmpty = document.createElement('p');
-                hEmpty.className = 'hint';
-                hEmpty.hidden = true;
-                hEmpty.textContent = 'Not enough scans of this URL yet — it needs at least two. Try "All URLs".';
-                hCard.append(hEmpty);
-                grid.append(hCard);
-
-                let hChart = null;
-                const drawHistory = function () {
-                    if (hChart) {
-                        const i = charts.indexOf(hChart);
-                        if (i !== -1) charts.splice(i, 1);
-                        try { hChart.destroy(); } catch (e) { /* ignore */ }
-                        hChart = null;
-                    }
-                    const pts = (filter.value === 'this' ? valid.filter(isThisUrl) : valid).slice(-20);
-                    if (pts.length < 2) {
-                        hWrap.hidden = true;
-                        hEmpty.hidden = false;
-                        return;
-                    }
-                    hWrap.hidden = false;
-                    hEmpty.hidden = true;
-                    hCanvas.setAttribute('aria-label', 'Line chart of your scores over time: '
-                        + pts.map(function (p) { return p.score; }).join(', '));
-                    const hLabels = pts.map(function (p) {
-                        try {
-                            const d = new Date(Number(p.ts) * 1000);
-                            return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-                        } catch (e) { return ''; }
-                    });
-                    hChart = new window.Chart(hCanvas.getContext('2d'), {
-                        type: 'line',
-                        data: {
-                            labels: hLabels,
-                            datasets: [{
-                                label: 'Security score',
-                                data: pts.map(function (p) { return Number(p.score); }),
-                                borderColor: C.brand,
-                                backgroundColor: fade(C.brand, 0.12),
-                                fill: true,
-                                tension: 0.25,
-                                pointRadius: 3,
-                                pointBackgroundColor: C.brand,
-                            }],
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            animation: anim,
-                            plugins: {
-                                legend: { display: false },
-                                tooltip: {
-                                    callbacks: {
-                                        label: function (ctx) { return 'Score ' + ctx.parsed.y + '/100'; },
-                                    },
-                                },
-                            },
-                            scales: {
-                                x: { ticks: { color: C.muted, maxRotation: 0, autoSkip: true }, grid: { display: false } },
-                                y: { min: 0, max: 100, ticks: { color: C.muted }, grid: { color: C.border } },
-                            },
-                        },
-                    });
-                    charts.push(hChart);
-                };
-
-                filter.addEventListener('change', drawHistory);
-                drawHistory();
-            }
         }
 
         threeBtn.addEventListener('click', async function () {

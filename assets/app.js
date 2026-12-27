@@ -329,7 +329,7 @@
         if (data.blocked) report.append(renderBlocked(data.blocked));
         report.append(renderScore(data));
         if (window.HTReportCharts) {
-            const charts = window.HTReportCharts.build(data, { history: localHistoryLoad() });
+            const charts = window.HTReportCharts.build(data);
             if (charts) report.append(charts);
         }
         report.append(renderTarget(data));

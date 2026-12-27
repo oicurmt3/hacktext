@@ -16,7 +16,7 @@
     if (window.HTReportCharts) {
         const mount = document.getElementById('scan-chart-mount');
         if (mount) {
-            const charts = window.HTReportCharts.build(data, {});
+        const charts = window.HTReportCharts.build(data);
             if (charts) mount.append(charts);
         }
     }
