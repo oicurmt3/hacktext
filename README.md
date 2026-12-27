@@ -56,10 +56,11 @@ locally in `assets/vendor/`, so no CDN request): a score doughnut showing where
 points were lost by severity, a radar chart of points lost per findings group,
 and site-quality bars by area. With two or more scans in this browser's history
 a score-history line chart appears too. The admin scan view shows the same charts.
-A **View in 3D** button lazy-loads a Three.js "risk terrain" (bundled in
-`assets/vendor/three/`): one tower per findings group (height = points lost),
-drag to rotate, scroll/pinch to zoom, hover for details. Nothing 3D is loaded
-until the button is clicked.
+A **View in 3D** button lazy-loads a Three.js "risk galaxy" (bundled in
+`assets/vendor/three/`): glowing planets per findings group — size and height
+show points lost, colour shows the worst severity — linked by light beams to a
+pulsating score core, with a starfield and holo grid. Drag to orbit, scroll or
+pinch to zoom, hover for details. Nothing 3D is loaded until the button is clicked.
 
 ## Site quality
 
