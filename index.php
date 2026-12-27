@@ -10,8 +10,13 @@ visitor_id();               // create the visitor cookie before any output
 $access = visitor_summary();
 
 $bookmarklet = <<<'JS'
-javascript:(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const s=JSON.stringify({url:location.href,final_url:r.url,status:r.status,headers:h,body:await r.text(),cookies:document.cookie});try{await navigator.clipboard.writeText(s);alert('HackText capture copied ('+s.length+' chars). Paste it into HackText -> Manual assist -> press Scan.')}catch(x){prompt('Copy this capture JSON:',s)}}catch(e){alert('HackText capture failed: '+e)}})()
+javascript:(async()=>{const oldTitle=document.title;try{const r=await fetch(location.href,{credentials:'include',cache:'no-store'});const h={};r.headers.forEach((v,k)=>h[k]=v);const html=await r.text();const s={url:location.href,final_url:r.url,status:r.status,headers:h,body:html,cookies:document.cookie};const host=location.hostname.toLowerCase();const bare=host.replace(/^www\./,'');const inScope=x=>x===host||x===bare||x.endsWith('.'+bare);const links=(text,base)=>{try{const d=new DOMParser().parseFromString(text,'text/html');const o=[],seen={};for(const a of d.querySelectorAll('a[href]')){try{const u=new URL(a.getAttribute('href'),base);if(u.protocol!=='http:'&&u.protocol!=='https:')continue;if(!inScope(u.hostname.toLowerCase()))continue;u.hash='';const p=u.pathname.toLowerCase();if(/\.(?:jpg|jpeg|png|gif|svg|webp|ico|css|js|pdf|zip|rar|7z|gz|tar|mp3|mp4|mov|avi|webm|woff|woff2|ttf|eot|xlsx?|docx?|pptx?)$/.test(p)||/(?:^|[/_-])(?:log-?out|sign-?out|signout|delete|remove)(?:[/_-]|$)/i.test(p)||seen[u.href])continue;seen[u.href]=1;o.push(u.href);if(o.length>=60)break}catch(e){}}return o}catch(e){return[]}};const MAX=__HT_MAX_PAGES__,DEPTH=__HT_MAX_DEPTH__,QMAX=__HT_MAX_QUEUE__;const pages=[],seen={};const mark=u=>{try{const x=new URL(u);x.hash='';seen[x.href]=1}catch(e){}};mark(r.url);mark(location.href);const q=[];for(const l of links(html,r.url)){if(!seen[l]){seen[l]=1;q.push({u:l,d:1})}}let cut=false;while(q.length&&pages.length<MAX-1){if(q.length>QMAX){q.length=QMAX;cut=true}const it=q.shift();document.title='HackText capture '+(pages.length+2)+'/'+MAX+' — '+oldTitle;const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),12000);let rr,body='';try{rr=await fetch(it.u,{credentials:'include',cache:'no-store',signal:ac.signal});body=await rr.text()}catch(e){clearTimeout(tm);continue}clearTimeout(tm);let title='';try{title=(new DOMParser().parseFromString(body,'text/html').title||'').trim().slice(0,200)}catch(e){}mark(rr.url||it.u);pages.push({url:rr.url||it.u,status:rr.status,title:title,depth:it.d});if(it.d<DEPTH){for(const l of links(body,rr.url||it.u)){if(!seen[l]){if(q.length>=QMAX){cut=true;break}seen[l]=1;q.push({u:l,d:it.d+1})}}}await new Promise(z=>setTimeout(z,80))}if(q.length)cut=true;s.pages=pages;s.pages_truncated=cut;const out=JSON.stringify(s);try{await navigator.clipboard.writeText(out);alert('HackText capture copied ('+out.length+' chars, '+pages.length+' linked pages). Paste it into HackText -> Manual assist -> press Scan.')}catch(x){prompt('Copy this capture JSON:',out)}}catch(e){alert('HackText capture failed: '+e)}finally{document.title=oldTitle}})()
 JS;
+$bookmarklet = str_replace(
+    ['__HT_MAX_PAGES__', '__HT_MAX_DEPTH__', '__HT_MAX_QUEUE__'],
+    [(string) max(1, (int) cfg('crawl_max_pages', 60)), (string) max(0, (int) cfg('crawl_max_depth', 3)), (string) max(1, (int) cfg('crawl_max_queue', 500))],
+    $bookmarklet
+);
 
 render_head('Scanner');
 ?>
@@ -54,11 +59,11 @@ render_head('Scanner');
 
         <details class="field manual-assist" id="manual-assist">
             <summary>Manual assist — browser capture</summary>
-            <p class="hint">Blocked by bot protection? Open the site in your own browser, click the <strong>HackText capture</strong> bookmarklet, then paste the capture here and press <strong>Scan</strong>. A <code>Cookie</code> header also works.</p>
+            <p class="hint">Blocked by bot protection? Open the site in your own browser and click the <strong>HackText capture</strong> bookmarklet. It captures the page <em>and</em> follows same-site links inside your browser, using your session. Paste the result here and press <strong>Scan</strong>. A <code>Cookie</code> header also works.</p>
 
             <p class="bookmarklet-row">
                 <a id="bookmarklet-link" class="bookmarklet" href="<?= e($bookmarklet) ?>" draggable="true" title="Drag me to your bookmarks bar">HackText capture</a>
-                <span class="hint">Drag this button into your bookmarks bar, then click that bookmark while you are on the page you want to capture.</span>
+                <span class="hint">Drag this button into your bookmarks bar, then click that bookmark while you are on the page you want to capture. It also records linked pages (URL, title, status and depth) fetched by your browser.</span>
             </p>
 
             <div class="field">
@@ -67,7 +72,7 @@ render_head('Scanner');
                     <textarea id="snapshot-input" class="mono" rows="5" spellcheck="false" placeholder="Paste the capture JSON or a Cookie header here"></textarea>
                     <button type="button" id="snapshot-paste" class="paste-button" title="Paste from the clipboard">Paste</button>
                 </div>
-                <small class="hint">The bookmarklet puts the capture JSON on your clipboard — paste it into this box. Leave this empty for a normal scan.</small>
+                <small class="hint">The bookmarklet puts the page + linked-page capture JSON on your clipboard — paste it into this box. Leave this empty for a normal scan.</small>
                 <small class="hint" id="paste-status" role="status"></small>
             </div>
         </details>

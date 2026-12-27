@@ -41,8 +41,10 @@ most places - the UI makes you confirm you have permission before every scan.
   included in the normal scan at no extra credit cost.
   Crawled pages that hit a bot-protection block (for example a Cloudflare 403)
   are excluded from Pages crawled and shown as a blocked-page count instead.
-  A browser snapshot supplies only the submitted page; linked pages are still
-  fetched live from the server, so Cloudflare can block those.
+  The browser-capture bookmarklet also follows same-site links inside the
+  visitor's browser and supplies their URL/title/status/depth; those are shown
+  as Pages captured in your browser and skip the live server crawl. An older
+  snapshot with no linked-page metadata still falls back to the live crawl.
 
 ## Copy report & history
 
@@ -103,12 +105,16 @@ model, so a page can't prompt-inject it.
 ## Manual assist (when bot protection blocks the scanner)
 
 The "Manual assist — browser capture" card has one draggable bookmarklet. On the
-target page it fetches the page in your own browser (your cookies and TLS) and
-copies a capture: status, headers, HTML and readable cookies. Paste it into the
-capture box and press **Scan** to run the header, content and privacy
+target page it fetches the page in your own browser (your cookies and TLS), then
+follows same-site links in that browser tab (up to 60 pages, depth 3). It copies
+a capture: status, headers, HTML and readable cookies for the page, plus
+URL/title/status/depth for each linked page (no linked-page HTML). Paste it into
+the capture box and press **Scan** to run the header, content and privacy
 checks on that response. Snapshot mode also runs live TLS/certificate, DNS,
 open-port and (if enabled) AI checks; cookies, exposed files, security.txt, CORS
-and active probes are not run.
+and active probes are not run. When the capture includes linked-page metadata,
+Site discovery uses those browser-fetched pages instead of crawling from the
+server. Otherwise it falls back to the live same-site crawl.
 
 The same box accepts a plain `Cookie` header (e.g. DevTools → Network, which
 includes HttpOnly cookies) and runs a full live scan with those cookies. The

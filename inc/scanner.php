@@ -2638,6 +2638,7 @@ function run_snapshot_scan(array $snap, array $opts = []): array
         'ips' => [],
         'external_hosts' => [],
     ];
+    $browserPages = (array_key_exists('pages', $snap) && is_array($snap['pages'])) ? $snap['pages'] : null;
 
     // The browser captured the page response, but the network is still reachable
     // for the non-HTTP checks: TLS/certificate, DNS and open ports.
@@ -2688,7 +2689,7 @@ function run_snapshot_scan(array $snap, array $opts = []): array
     $score = max(0, min(100, $score));
 
     $quality = quality_report($ctx);
-    $discovery = discovery_run($ctx);
+    $discovery = discovery_run($ctx, $browserPages, !empty($snap['pages_truncated']));
     $ai = ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''];
     if (!empty($opts['ai'])) {
         $ctx['external_hosts'] = html_extract($ctx)['external_hosts'] ?? [];
@@ -2717,7 +2718,11 @@ function run_snapshot_scan(array $snap, array $opts = []): array
         'blocked' => $blocked,
         'meta' => [
             'duration' => round(microtime(true) - $started, 2),
-            'note' => 'Browser snapshot (captured in your browser) is analysed directly, plus live TLS/certificate, DNS, open-port, same-site crawl and AI checks. The crawl is fetched from the server, so Cloudflare may block linked pages even when your snapshot is fine. Not run: cookies (browser JS cannot read Set-Cookie), exposed files, security.txt, CORS, response stability, XML-RPC and active probes.',
+            'note' => 'Browser snapshot (captured in your browser) is analysed directly, plus live TLS/certificate, DNS, open-port and AI checks. '
+                . ($browserPages !== null
+                    ? 'Site discovery uses the linked pages captured in your browser; no live crawl was run. '
+                    : 'Site discovery crawls linked pages live from the server, so Cloudflare may block them even when your snapshot is fine. ')
+                . 'Not run: cookies (browser JS cannot read Set-Cookie), exposed files, security.txt, CORS, response stability, XML-RPC and active probes.',
         ],
     ];
 }

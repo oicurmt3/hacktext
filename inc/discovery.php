@@ -367,8 +367,76 @@ function discovery_crawl(array $ctx): array
     return $out;
 }
 
+/**
+ * Normalise same-site page metadata captured by the browser bookmarklet.
+ * Only URL/title/status/depth are accepted; any additional fields are ignored.
+ */
+function discovery_browser_pages(array $ctx, array $raw, bool $truncated = false): array
+{
+    $maxPages = max(1, (int) cfg('crawl_max_pages', 60));
+    $start = normalize_url((string) ($ctx['final_url'] ?? ($ctx['url'] ?? '')));
+    $host = strtolower((string) parse_url($start, PHP_URL_HOST));
+    $baseDomain = discovery_base_domain($host);
+    if ($baseDomain === '') {
+        $baseDomain = $host;
+    }
+    $pages = [];
+    $seen = [];
+    $rootTitle = '';
+    $doc = html_doc((string) ($ctx['body'] ?? ''));
+    if ($doc !== null) {
+        $titles = $doc->getElementsByTagName('title');
+        if ($titles->length > 0) {
+            $rootTitle = trim((string) $titles->item(0)->textContent);
+        }
+    }
+    if ($start !== '') {
+        $pages[] = [
+            'url' => $start,
+            'title' => $rootTitle,
+            'status' => (int) ($ctx['status'] ?? 0),
+            'depth' => 0,
+        ];
+        $seen[$start] = true;
+    }
+    foreach ($raw as $p) {
+        if (count($pages) >= $maxPages) {
+            $truncated = true;
+            break;
+        }
+        if (!is_array($p)) {
+            continue;
+        }
+        $url = normalize_url((string) ($p['url'] ?? ''));
+        if ($url === '') {
+            continue;
+        }
+        $urlHost = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if ($urlHost === '' || !discovery_host_in_scope($urlHost, $baseDomain)) {
+            continue;
+        }
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        if ($scheme !== 'http' && $scheme !== 'https') {
+            continue;
+        }
+        if (isset($seen[$url])) {
+            continue;
+        }
+        $seen[$url] = true;
+        $title = trim((string) ($p['title'] ?? ''));
+        $title = function_exists('mb_substr') ? mb_substr($title, 0, 200, 'UTF-8') : substr($title, 0, 200);
+        $status = (int) ($p['status'] ?? 0);
+        if ($status < 0 || $status > 599) {
+            $status = 0;
+        }
+        $depth = max(0, min(50, (int) ($p['depth'] ?? 1)));
+        $pages[] = ['url' => $url, 'title' => $title, 'status' => $status, 'depth' => $depth];
+    }
+    return ['pages' => $pages, 'truncated' => $truncated];
+}
+
 /** Full discovery block for a live scan result (informational only). */
-function discovery_run(array $ctx): array
+function discovery_run(array $ctx, ?array $browserPages = null, bool $browserTruncated = false): array
 {
     $host = strtolower((string) ($ctx['host'] ?? parse_url((string) ($ctx['final_url'] ?? ''), PHP_URL_HOST)));
     $baseDomain = discovery_base_domain($host);
@@ -382,6 +450,7 @@ function discovery_run(array $ctx): array
         'pages_error' => '',
         'pages_blocked' => 0,
         'pages_blocked_provider' => '',
+        'pages_source' => $browserPages === null ? 'live' : 'browser',
     ];
     if ($baseDomain === '') {
         $out['subdomains_error'] = 'No registrable domain to look up.';
@@ -402,15 +471,25 @@ function discovery_run(array $ctx): array
             $out['subdomains_error'] = 'Discovery lookup failed.';
         }
     }
-    try {
-        $crawl = discovery_crawl($ctx);
-        $out['pages'] = $crawl['pages'];
-        $out['pages_truncated'] = !empty($crawl['truncated']);
-        $out['pages_error'] = (string) ($crawl['error'] ?? '');
-        $out['pages_blocked'] = (int) ($crawl['blocked'] ?? 0);
-        $out['pages_blocked_provider'] = (string) ($crawl['blocked_provider'] ?? '');
-    } catch (Throwable $e) {
-        $out['pages_error'] = 'Crawl failed.';
+    if ($browserPages !== null) {
+        try {
+            $captured = discovery_browser_pages($ctx, $browserPages, $browserTruncated);
+            $out['pages'] = $captured['pages'];
+            $out['pages_truncated'] = !empty($captured['truncated']);
+        } catch (Throwable $e) {
+            $out['pages_error'] = 'Browser capture could not be read.';
+        }
+    } else {
+        try {
+            $crawl = discovery_crawl($ctx);
+            $out['pages'] = $crawl['pages'];
+            $out['pages_truncated'] = !empty($crawl['truncated']);
+            $out['pages_error'] = (string) ($crawl['error'] ?? '');
+            $out['pages_blocked'] = (int) ($crawl['blocked'] ?? 0);
+            $out['pages_blocked_provider'] = (string) ($crawl['blocked_provider'] ?? '');
+        } catch (Throwable $e) {
+            $out['pages_error'] = 'Crawl failed.';
+        }
     }
     return $out;
 }

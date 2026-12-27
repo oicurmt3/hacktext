@@ -68,13 +68,16 @@ function groupPoints(g) {
                 L.push('Subdomain lookup: ' + disc.subdomains_error);
             }
             if (disc.pages && disc.pages.length) {
-                L.push('Pages crawled (' + disc.pages.length + '):');
+                L.push((disc.pages_source === 'browser' ? 'Pages captured in your browser' : 'Pages crawled') + ' (' + disc.pages.length + '):');
                 disc.pages.forEach(function (p) {
                     if (!p) return;
                     L.push('  - [' + (p.status || 0) + '] ' + (p.url || '') + (p.title ? ' — ' + p.title : ''));
                 });
             } else if (disc.pages_error) {
                 L.push('Crawl: ' + disc.pages_error);
+            }
+            if (disc.pages_blocked) {
+                L.push((disc.pages_blocked_provider || 'Bot protection') + ' blocked ' + disc.pages_blocked + ' linked page' + (disc.pages_blocked === 1 ? '' : 's') + ' while crawling; ' + (disc.pages_blocked === 1 ? 'it is' : 'they are') + ' not listed.');
             }
             if (disc.subdomains_truncated || disc.pages_truncated) L.push('Discovery stopped at its item/time limit.');
             L.push('');

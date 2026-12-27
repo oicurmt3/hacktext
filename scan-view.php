@@ -113,7 +113,10 @@ function sv_discovery(array $discovery): void
             <p class="hint">Subdomain lookup: <?= e((string) $discovery['subdomains_error']) ?></p>
         <?php endif; ?>
         <?php if ($pages !== []): ?>
-            <h3>Pages crawled (<?= count($pages) ?>)</h3>
+            <h3><?= ($discovery['pages_source'] ?? 'live') === 'browser' ? 'Pages captured in your browser' : 'Pages crawled' ?> (<?= count($pages) ?>)</h3>
+            <?php if (($discovery['pages_source'] ?? 'live') === 'browser'): ?>
+                <p class="hint">Linked pages were fetched by your browser using your current session. Only URL, title, status and depth are stored.</p>
+            <?php endif; ?>
             <ul class="discovery-pages">
                 <?php foreach ($pages as $page): if (!is_array($page)) { continue; } ?>
                     <li><code><?= e((string) ($page['url'] ?? '')) ?></code><?php if (!empty($page['title'])): ?> — <?= e((string) $page['title']) ?><?php endif; ?><?php if (!empty($page['status'])): ?> (HTTP <?= (int) $page['status'] ?>)<?php endif; ?></li>

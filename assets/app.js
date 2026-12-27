@@ -235,8 +235,12 @@
             wrap.append(el('p', 'hint', 'Subdomain lookup: ' + discovery.subdomains_error));
         }
 
+        const pagesBrowser = discovery.pages_source === 'browser';
         if (pages.length) {
-            wrap.append(el('h3', null, 'Pages crawled (' + pages.length + ')'));
+            wrap.append(el('h3', null, (pagesBrowser ? 'Pages captured in your browser (' : 'Pages crawled (') + pages.length + ')'));
+            if (pagesBrowser) {
+                wrap.append(el('p', 'hint', 'Linked pages were fetched by your browser using your current session. Only URL, title, status and depth are stored.'));
+            }
             const ul = el('ul', 'discovery-pages');
             pages.forEach(function (page) {
                 if (!page || typeof page !== 'object') return;

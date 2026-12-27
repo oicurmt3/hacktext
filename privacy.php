@@ -59,7 +59,10 @@ render_head('Privacy policy');
             short list of common subdomain names in DNS, and fetches same-site links
             found on the submitted page (up to 60 pages, depth 3). The discovered
             subdomains and crawled pages are stored with the scan result and shown in
-            the Site discovery section.</li>
+            the Site discovery section. If you use the HackText capture bookmarklet,
+            those linked pages are fetched inside your browser with your session
+            instead; HackText stores only their URL, title, HTTP status and depth,
+            not their HTML.</li>
         <li>If you leave <strong>AI analysis</strong> enabled, a sanitised summary of
             that response (headers, cookies, forms, scripts, and a capped slice of
             the HTML) is sent to <strong>DeepSeek</strong>'s API to look for further
