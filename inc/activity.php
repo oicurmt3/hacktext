@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 /**
- * Activity log — an append-only JSON-lines trace of what the app does.
+ * Activity log — payment processing and paid-scan-credit usage only.
  *
- * Records requests, clicks, payment calls and outputs, credit changes, scan
- * stages, every scan check, HTTP fetches, downloads and admin actions.
+ * Records payment page views/clicks, payment API calls and results, Buy Now
+ * claims, credits granted, and when a paying visitor spends or refunds a paid
+ * scan credit (plus what that paid scan returned). Free scans are not logged.
  * Secrets are scrubbed. File: protected data/activity.log, newest 10,000 entries.
  */
 
@@ -136,43 +137,4 @@ function ht_activity_clear(): void
     if (is_file($file)) {
         @file_put_contents($file, '', LOCK_EX);
     }
-}
-
-/**
- * Call a scan check function and log the call, duration and what it returned.
- * All check functions take the scan context and return a list of findings.
- */
-function ht_logged_check(string $name, array $ctx): array
-{
-    $start = microtime(true);
-    $url = (string) ($ctx['final_url'] ?? $ctx['url'] ?? '');
-    try {
-        $result = $name($ctx);
-    } catch (Throwable $e) {
-        ht_activity_log('scan.check', [
-            'fn' => $name, 'url' => $url, 'ok' => false,
-            'ms' => (int) round((microtime(true) - $start) * 1000),
-            'error' => get_class($e) . ': ' . $e->getMessage(),
-        ]);
-        throw $e;
-    }
-    $result = is_array($result) ? $result : [];
-    $counts = ['high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0, 'ok' => 0];
-    $items = [];
-    foreach ($result as $f) {
-        if (!is_array($f)) {
-            continue;
-        }
-        $sev = (string) ($f['severity'] ?? '');
-        if (isset($counts[$sev])) {
-            $counts[$sev]++;
-        }
-        $items[] = $sev . ': ' . (string) ($f['title'] ?? '');
-    }
-    ht_activity_log('scan.check', [
-        'fn' => $name, 'url' => $url, 'ok' => true,
-        'ms' => (int) round((microtime(true) - $start) * 1000),
-        'findings' => count($result), 'counts' => $counts, 'items' => $items,
-    ]);
-    return $result;
 }

@@ -149,18 +149,18 @@ scans is added to that visitor. No API keys are needed.
 
 ### Activity log
 
-Admin → **Activity log** (`activity-log.php`) is the server-side trace of the
-whole app: every request and response status, page view, payment click and
-payment call and result, credit change, scan stage, HTTP fetch, history
-save and admin action. Every scan check is logged as a `scan.check` event with
-its function name, duration, finding counts and finding titles.
+Admin → **Activity log** (`activity-log.php`) is scoped to **payment processing
+and paid scan credits only**: payment page views and clicks, Stripe API calls
+and results, Buy Now claims and approvals, credits granted, and — for visitors
+spending **paid** credits — each credit spent/refunded plus the resulting scan
+summary (URL, score, grade, counts, issues, history ID). Free scans and other
+site activity are not logged.
 
 The last 10,000 events are kept in the protected `data/activity.log`
 (JSON lines). The page has a filter and **Download JSON** / **Download CSV**
-buttons (downloads are logged too). Report PDF exports are recorded via a small
-CSRF-protected client beacon. Every event carries a visitor id and a per-request
-trace id. Secrets, cookies and keys are stripped before writing; scan page
-bodies are not logged.
+buttons (downloads are logged too). Every event carries a visitor id and a
+per-request trace id. Secrets, cookies and keys are stripped before writing;
+scan page bodies are not logged.
 
 ## Configuration
 
@@ -197,7 +197,7 @@ bundled at `inc/cacert.pem`.
 - `inc/history.php` - scan-history storage.
 - `inc/credits.php` - visitor cookie, free scan + paid credits.
 - `inc/stripe.php` - Stripe Checkout helper.
-- `inc/activity.php` - activity log + logged scan-check wrapper.
+- `inc/activity.php` - payment + paid-credit activity log.
 - `activity-log.php` - admin viewer/downloader for the activity log.
 - `pay.php` - buy 10 scans for $10 (Stripe Checkout) and verify the payment.
 - `admin.php` - hidden password-protected admin page (unlimited scans + stats).

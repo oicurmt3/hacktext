@@ -150,7 +150,7 @@ function check_https(array $ctx): array
                 'Enable TLS (HTTPS) on the server and redirect http:// to https://.'
             );
         }
-        $findings = array_merge($findings, ht_logged_check('check_hsts', $ctx));
+        $findings = array_merge($findings, check_hsts($ctx));
         return $findings;
     }
 
@@ -193,7 +193,7 @@ function check_https(array $ctx): array
         );
     }
 
-    $findings = array_merge($findings, ht_logged_check('check_hsts', $ctx));
+    $findings = array_merge($findings, check_hsts($ctx));
     return $findings;
 }
 
@@ -1852,9 +1852,9 @@ function check_performance(array $ctx): array
 function quality_report(array $ctx): array
 {
     $groups = [];
-    $groups['accessibility'] = ['title' => 'Accessibility', 'findings' => ht_logged_check('check_accessibility', $ctx)];
-    $groups['seo'] = ['title' => 'SEO & metadata', 'findings' => ht_logged_check('check_seo', $ctx)];
-    $groups['performance'] = ['title' => 'Performance', 'findings' => ht_logged_check('check_performance', $ctx)];
+    $groups['accessibility'] = ['title' => 'Accessibility', 'findings' => check_accessibility($ctx)];
+    $groups['seo'] = ['title' => 'SEO & metadata', 'findings' => check_seo($ctx)];
+    $groups['performance'] = ['title' => 'Performance', 'findings' => check_performance($ctx)];
 
     $counts = ['high' => 0, 'medium' => 0, 'low' => 0, 'info' => 0, 'ok' => 0];
     foreach ($groups as $group) {
@@ -2433,7 +2433,6 @@ function check_sensitive_url_data(array $ctx): array
 function run_scan(string $rawUrl, array $opts = []): array
 {
     $started = microtime(true);
-    ht_activity_log('scan.run.start', ['kind' => 'live', 'url' => $rawUrl, 'ai' => !empty($opts['ai']), 'active' => !empty($opts['active']), 'browser_ua' => !empty($opts['browser_ua']), 'cookies_supplied' => trim((string) ($opts['cookies'] ?? '')) !== '']);
     $url = normalize_url($rawUrl);
     if ($url === '') {
         return scan_error('Enter a valid URL, for example https://example.com');
@@ -2441,7 +2440,6 @@ function run_scan(string $rawUrl, array $opts = []): array
     if (chars($url) > (int) cfg('max_url_length', 2048)) {
         return scan_error('That URL is too long.');
     }
-    ht_activity_log('scan.normalized', ['kind' => 'live', 'input' => $rawUrl, 'normalized' => $url, 'host' => strtolower((string) parse_url($url, PHP_URL_HOST))]);
 
     // Optional: present as a normal browser so bot management serves the real page.
     $GLOBALS['http_browser_mode'] = !empty($opts['browser_ua']);
@@ -2462,7 +2460,6 @@ function run_scan(string $rawUrl, array $opts = []): array
     $GLOBALS['http_cookie_host'] = strtolower($host);
 
     $hc = host_classification($host);
-    ht_activity_log('scan.host_classification', ['kind' => 'live', 'host' => $host, 'ok' => !empty($hc['ok']), 'private' => !empty($hc['private']), 'ips' => $hc['ips'] ?? [], 'reason' => (string) ($hc['reason'] ?? '')]);
     if (!$hc['ok']) {
         return scan_error($hc['reason']);
     }
@@ -2471,7 +2468,6 @@ function run_scan(string $rawUrl, array $opts = []): array
     }
 
     $primary = http_fetch($url, ['follow' => true]);
-    ht_activity_log('scan.fetch_primary', ['kind' => 'live', 'url' => $url, 'status' => (int) ($primary['status'] ?? 0), 'final_url' => (string) ($primary['final_url'] ?? ''), 'errno' => (int) ($primary['errno'] ?? 0), 'error' => (string) ($primary['error'] ?? ''), 'time' => $primary['time'] ?? null, 'redirects' => (int) ($primary['redirects'] ?? 0), 'body_bytes' => strlen((string) ($primary['body'] ?? '')), 'headers' => count((array) ($primary['headers'] ?? [])), 'cert' => !empty($primary['cert'])]);
     if ($primary['errno'] !== 0 && $primary['status'] === 0) {
         if (is_ssl_error($primary['errno'])) {
             return [
@@ -2504,36 +2500,36 @@ function run_scan(string $rawUrl, array $opts = []): array
     ];
 
     $groups = [];
-    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(ht_logged_check('check_https', $ctx), ht_logged_check('check_tls_version', $ctx), ht_logged_check('check_old_tls', $ctx), ht_logged_check('check_response_stability', $ctx))];
-    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(ht_logged_check('check_headers', $ctx), ht_logged_check('check_cors', $ctx), ht_logged_check('check_cache_control', $ctx))];
-    $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(ht_logged_check('check_cookies', $ctx), ht_logged_check('check_session_without_login', $ctx))];
-    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(ht_logged_check('check_disclosure', $ctx), ht_logged_check('check_exposed_email', $ctx), ht_logged_check('check_exposed_secrets', $ctx), ht_logged_check('check_waf', $ctx), ht_logged_check('check_verbose_errors', $ctx), ht_logged_check('check_cms', $ctx), ht_logged_check('check_sensitive_url_data', $ctx))];
+    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx), check_response_stability($ctx))];
+    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cors($ctx), check_cache_control($ctx))];
+    $groups['cookies'] = ['title' => 'Cookies', 'findings' => array_merge(check_cookies($ctx), check_session_without_login($ctx))];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_cms($ctx), check_sensitive_url_data($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
-        ht_logged_check('check_mixed_content', $ctx),
-        ht_logged_check('check_forms_https', $ctx),
-        ht_logged_check('check_sri', $ctx),
-        ht_logged_check('check_securitytxt', $ctx),
-        ht_logged_check('check_privacy_policy', $ctx),
-        ht_logged_check('check_canvas_fingerprinting', $ctx),
-        ht_logged_check('check_admin_entry', $ctx),
-        ht_logged_check('check_inline_csp', $ctx),
-        ht_logged_check('check_form_csrf', $ctx),
-        ht_logged_check('check_beta_cdn', $ctx),
-        ht_logged_check('check_javascript_urls', $ctx),
-        ht_logged_check('check_login_security', $ctx),
-        ht_logged_check('check_file_upload', $ctx),
+        check_mixed_content($ctx),
+        check_forms_https($ctx),
+        check_sri($ctx),
+        check_securitytxt($ctx),
+        check_privacy_policy($ctx),
+        check_canvas_fingerprinting($ctx),
+        check_admin_entry($ctx),
+        check_inline_csp($ctx),
+        check_form_csrf($ctx),
+        check_beta_cdn($ctx),
+        check_javascript_urls($ctx),
+        check_login_security($ctx),
+        check_file_upload($ctx),
     )];
-    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(ht_logged_check('check_privacy', $ctx), ht_logged_check('check_third_party_resources', $ctx), ht_logged_check('check_tracking_scripts', $ctx), ht_logged_check('check_consent_platform', $ctx), ht_logged_check('check_google_translate', $ctx))];
-    $groups['files'] = ['title' => 'Exposed files & directories', 'findings' => ht_logged_check('check_files', $ctx)];
-    $groups['ports'] = ['title' => 'Open ports', 'findings' => ht_logged_check('check_ports', $ctx)];
-    $groups['dns'] = ['title' => 'Email & DNS', 'findings' => ht_logged_check('check_dns', $ctx)];
+    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx), check_google_translate($ctx))];
+    $groups['files'] = ['title' => 'Exposed files & directories', 'findings' => check_files($ctx)];
+    $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
+    $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];
     if (!empty($opts['active'])) {
-        $groups['injection'] = ['title' => 'Injection detection', 'findings' => ht_logged_check('check_injection', $ctx)];
+        $groups['injection'] = ['title' => 'Injection detection', 'findings' => check_injection($ctx)];
     }
 
     $blocked = bot_block_signature($ctx);
     if ($blocked !== null) {
-        $groups = ['reliability' => ['title' => 'Scan reliability', 'findings' => ht_logged_check('check_bot_block', $ctx)]] + $groups;
+        $groups = ['reliability' => ['title' => 'Scan reliability', 'findings' => check_bot_block($ctx)]] + $groups;
     }
 
     $groups = add_finding_caveats($groups);
@@ -2549,20 +2545,15 @@ function run_scan(string $rawUrl, array $opts = []): array
     }
     $score = 100 - ($counts['high'] * 15 + $counts['medium'] * 8 + $counts['low'] * 3 + $counts['info'] * 1);
     $score = max(0, min(100, $score));
-    ht_activity_log('scan.scored', ['kind' => 'live', 'url' => $url, 'counts' => $counts, 'score' => $score, 'grade' => score_grade($score), 'blocked' => is_array($blocked) ? (string) ($blocked['provider'] ?? '') : '']);
 
     $quality = quality_report($ctx);
-    ht_activity_log('scan.quality', ['kind' => 'live', 'url' => $url, 'score' => (int) ($quality['score'] ?? 0), 'grade' => (string) ($quality['grade'] ?? ''), 'counts' => $quality['counts'] ?? []]);
 
     $ai = ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''];
     if (!empty($opts['ai'])) {
         $ctx['external_hosts'] = html_extract($ctx)['external_hosts'] ?? [];
-        ht_activity_log('ai.analysis.start', ['kind' => 'live', 'url' => $url]);
         $ai = analyze_with_deepseek($ctx, $groups, $counts);
-        ht_activity_log('ai.analysis.result', ['kind' => 'live', 'url' => $url, 'ok' => !empty($ai['ok']), 'available' => !empty($ai['available']), 'error' => (string) ($ai['error'] ?? ''), 'summary' => (string) ($ai['summary'] ?? ''), 'security' => count((array) ($ai['security'] ?? [])), 'privacy' => count((array) ($ai['privacy'] ?? [])), 'recommendations' => count((array) ($ai['recommendations'] ?? []))]);
     }
 
-    ht_activity_log('scan.complete', ['kind' => 'live', 'url' => $url, 'ok' => true, 'score' => $score, 'grade' => score_grade($score), 'counts' => $counts, 'groups' => count($groups), 'quality_score' => (int) ($quality['score'] ?? 0), 'ai_ok' => !empty($ai['ok']), 'ms' => (int) round((microtime(true) - $started) * 1000)]);
     return [
         'ok' => true,
         'target' => [
@@ -2598,7 +2589,6 @@ function run_scan(string $rawUrl, array $opts = []): array
 function run_snapshot_scan(array $snap, array $opts = []): array
 {
     $started = microtime(true);
-    ht_activity_log('scan.run.start', ['kind' => 'snapshot', 'url' => (string) ($snap['url'] ?? ''), 'ai' => !empty($opts['ai']), 'status' => (int) ($snap['status'] ?? 0)]);
 
     $url = normalize_url((string) ($snap['url'] ?? ''));
     if ($url === '') {
@@ -2631,7 +2621,6 @@ function run_snapshot_scan(array $snap, array $opts = []): array
     }
 
     $host = strtolower((string) parse_url($finalUrl, PHP_URL_HOST));
-    ht_activity_log('scan.normalized', ['kind' => 'snapshot', 'input' => (string) ($snap['url'] ?? ''), 'normalized' => $url, 'final_url' => $finalUrl, 'host' => $host, 'status' => $status, 'body_bytes' => strlen($body), 'headers' => count($headers)]);
     $ctx = [
         'url' => $url,
         'final_url' => $finalUrl,
@@ -2651,36 +2640,35 @@ function run_snapshot_scan(array $snap, array $opts = []): array
     // The browser captured the page response, but the network is still reachable
     // for the non-HTTP checks: TLS/certificate, DNS and open ports.
     $certProbe = http_fetch($finalUrl, ['follow' => false]);
-    ht_activity_log('scan.cert_probe', ['kind' => 'snapshot', 'url' => $finalUrl, 'status' => (int) ($certProbe['status'] ?? 0), 'errno' => (int) ($certProbe['errno'] ?? 0), 'error' => (string) ($certProbe['error'] ?? ''), 'cert' => !empty($certProbe['cert'])]);
     if (!empty($certProbe['cert'])) {
         $ctx['cert'] = $certProbe['cert'];
     }
 
     $groups = [];
-    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(ht_logged_check('check_https', $ctx), ht_logged_check('check_tls_version', $ctx), ht_logged_check('check_old_tls', $ctx))];
-    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(ht_logged_check('check_headers', $ctx), ht_logged_check('check_cache_control', $ctx))];
-    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(ht_logged_check('check_disclosure', $ctx), ht_logged_check('check_exposed_email', $ctx), ht_logged_check('check_exposed_secrets', $ctx), ht_logged_check('check_waf', $ctx), ht_logged_check('check_verbose_errors', $ctx), ht_logged_check('check_cms', $ctx), ht_logged_check('check_sensitive_url_data', $ctx))];
+    $groups['https'] = ['title' => 'HTTPS & TLS', 'findings' => array_merge(check_https($ctx), check_tls_version($ctx), check_old_tls($ctx))];
+    $groups['headers'] = ['title' => 'Security headers', 'findings' => array_merge(check_headers($ctx), check_cache_control($ctx))];
+    $groups['disclosure'] = ['title' => 'Information disclosure', 'findings' => array_merge(check_disclosure($ctx), check_exposed_email($ctx), check_exposed_secrets($ctx), check_waf($ctx), check_verbose_errors($ctx), check_cms($ctx), check_sensitive_url_data($ctx))];
     $groups['content'] = ['title' => 'Content & third-party', 'findings' => array_merge(
-        ht_logged_check('check_mixed_content', $ctx),
-        ht_logged_check('check_forms_https', $ctx),
-        ht_logged_check('check_sri', $ctx),
-        ht_logged_check('check_privacy_policy', $ctx),
-        ht_logged_check('check_canvas_fingerprinting', $ctx),
-        ht_logged_check('check_admin_entry', $ctx),
-        ht_logged_check('check_inline_csp', $ctx),
-        ht_logged_check('check_form_csrf', $ctx),
-        ht_logged_check('check_beta_cdn', $ctx),
-        ht_logged_check('check_javascript_urls', $ctx),
-        ht_logged_check('check_login_security', $ctx),
-        ht_logged_check('check_file_upload', $ctx),
+        check_mixed_content($ctx),
+        check_forms_https($ctx),
+        check_sri($ctx),
+        check_privacy_policy($ctx),
+        check_canvas_fingerprinting($ctx),
+        check_admin_entry($ctx),
+        check_inline_csp($ctx),
+        check_form_csrf($ctx),
+        check_beta_cdn($ctx),
+        check_javascript_urls($ctx),
+        check_login_security($ctx),
+        check_file_upload($ctx),
     )];
-    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(ht_logged_check('check_privacy', $ctx), ht_logged_check('check_third_party_resources', $ctx), ht_logged_check('check_tracking_scripts', $ctx), ht_logged_check('check_consent_platform', $ctx), ht_logged_check('check_google_translate', $ctx))];
-    $groups['ports'] = ['title' => 'Open ports', 'findings' => ht_logged_check('check_ports', $ctx)];
-    $groups['dns'] = ['title' => 'Email & DNS', 'findings' => ht_logged_check('check_dns', $ctx)];
+    $groups['privacy'] = ['title' => 'Privacy & tracking', 'findings' => array_merge(check_privacy($ctx), check_third_party_resources($ctx), check_tracking_scripts($ctx), check_consent_platform($ctx), check_google_translate($ctx))];
+    $groups['ports'] = ['title' => 'Open ports', 'findings' => check_ports($ctx)];
+    $groups['dns'] = ['title' => 'Email & DNS', 'findings' => check_dns($ctx)];
 
     $blocked = bot_block_signature($ctx);
     if ($blocked !== null) {
-        $groups = ['reliability' => ['title' => 'Scan reliability', 'findings' => ht_logged_check('check_bot_block', $ctx)]] + $groups;
+        $groups = ['reliability' => ['title' => 'Scan reliability', 'findings' => check_bot_block($ctx)]] + $groups;
     }
 
     $groups = add_finding_caveats($groups);
@@ -2696,20 +2684,15 @@ function run_snapshot_scan(array $snap, array $opts = []): array
     }
     $score = 100 - ($counts['high'] * 15 + $counts['medium'] * 8 + $counts['low'] * 3 + $counts['info'] * 1);
     $score = max(0, min(100, $score));
-    ht_activity_log('scan.scored', ['kind' => 'snapshot', 'url' => $url, 'counts' => $counts, 'score' => $score, 'grade' => score_grade($score), 'blocked' => is_array($blocked) ? (string) ($blocked['provider'] ?? '') : '']);
 
     $quality = quality_report($ctx);
-    ht_activity_log('scan.quality', ['kind' => 'snapshot', 'url' => $url, 'score' => (int) ($quality['score'] ?? 0), 'grade' => (string) ($quality['grade'] ?? ''), 'counts' => $quality['counts'] ?? []]);
 
     $ai = ['enabled' => false, 'available' => false, 'ok' => false, 'error' => '', 'summary' => '', 'security' => [], 'privacy' => [], 'recommendations' => [], 'raw' => ''];
     if (!empty($opts['ai'])) {
         $ctx['external_hosts'] = html_extract($ctx)['external_hosts'] ?? [];
-        ht_activity_log('ai.analysis.start', ['kind' => 'snapshot', 'url' => $url]);
         $ai = analyze_with_deepseek($ctx, $groups, $counts);
-        ht_activity_log('ai.analysis.result', ['kind' => 'snapshot', 'url' => $url, 'ok' => !empty($ai['ok']), 'available' => !empty($ai['available']), 'error' => (string) ($ai['error'] ?? ''), 'summary' => (string) ($ai['summary'] ?? ''), 'security' => count((array) ($ai['security'] ?? [])), 'privacy' => count((array) ($ai['privacy'] ?? [])), 'recommendations' => count((array) ($ai['recommendations'] ?? []))]);
     }
 
-    ht_activity_log('scan.complete', ['kind' => 'snapshot', 'url' => $url, 'ok' => true, 'score' => $score, 'grade' => score_grade($score), 'counts' => $counts, 'groups' => count($groups), 'quality_score' => (int) ($quality['score'] ?? 0), 'ai_ok' => !empty($ai['ok']), 'ms' => (int) round((microtime(true) - $started) * 1000)]);
     return [
         'ok' => true,
         'snapshot' => true,

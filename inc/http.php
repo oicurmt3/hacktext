@@ -226,7 +226,6 @@ function http_fetch(string $url, array $opts = []): array
     $maxBytes = (int) ($opts['max_bytes'] ?? cfg('max_body_bytes', 262144));
     $caBundle = (string) ($opts['ca_bundle'] ?? cfg('ca_bundle', ''));
     $ua = (string) ($opts['user_agent'] ?? cfg('user_agent', 'HackText-Security-Scanner/1.0'));
-    ht_activity_log('http_fetch.call', ['url' => $url, 'method' => $method, 'follow' => $follow]);
 
     $result = [
         'url' => $url,
@@ -397,7 +396,6 @@ function http_fetch(string $url, array $opts = []): array
         $result['status'] = (int) ($finalBlock['status'] ?? 0);
     }
 
-    ht_activity_log('http_fetch.result', ['url' => $url, 'final_url' => (string) ($result['final_url'] ?? ''), 'status' => (int) ($result['status'] ?? 0), 'errno' => (int) ($result['errno'] ?? 0), 'error' => (string) ($result['error'] ?? ''), 'time' => $result['time'] ?? null, 'redirects' => (int) ($result['redirects'] ?? 0), 'body_bytes' => strlen((string) ($result['body'] ?? '')), 'headers' => count((array) ($result['headers'] ?? []))]);
     return $result;
 }
 
@@ -437,6 +435,5 @@ function http_fetch_fallback(string $url, array $opts, array $result): array
     if ($result['body'] === '' && $result['status'] === 0) {
         $result['error'] = 'no response';
     }
-    ht_activity_log('http_fetch.result', ['url' => $url, 'final_url' => (string) ($result['final_url'] ?? ''), 'status' => (int) ($result['status'] ?? 0), 'errno' => (int) ($result['errno'] ?? 0), 'error' => (string) ($result['error'] ?? ''), 'time' => $result['time'] ?? null, 'redirects' => 0, 'body_bytes' => strlen((string) ($result['body'] ?? '')), 'headers' => count((array) ($result['headers'] ?? [])), 'fallback' => true]);
     return $result;
 }

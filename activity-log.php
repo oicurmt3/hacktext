@@ -68,8 +68,9 @@ render_head('Activity log');
 ?>
 <section class="help">
     <h1>Activity log</h1>
-    <p class="hint">Every request, click, payment call, scan stage and check, HTTP fetch, history save, download and
-        admin action — newest first. The last 10,000 events are kept in a protected server file. Secrets and page
+    <p class="hint">Payment processing and paid scan credits only — payment clicks and calls, Buy Now claims,
+        credits granted, and paid-credit scans (spent/refunded plus the result summary). Free scans are not
+        logged. Newest first; the last 10,000 events are kept in a protected server file. Secrets and page
         bodies are not logged.</p>
 
     <?php if (isset($_GET['cleared'])): ?><p class="notice">Activity log cleared.</p><?php endif; ?>

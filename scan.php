@@ -22,20 +22,16 @@ if (trim($url) === '') {
 // Give the AI call (and the many small probes) room to finish.
 set_time_limit(240);
 
-ht_activity_log('scan.request', ['kind' => 'live', 'visitor' => visitor_id(), 'url' => $url, 'ai' => !empty($_POST['ai']), 'active' => !empty($_POST['active']), 'browser_ua' => !empty($_POST['browser_ua']), 'cookies_supplied' => trim((string) ($_POST['cookies'] ?? '')) !== '']);
-
 // Access: one free scan per visitor, then paid credits. Admin is unlimited.
 if (!visitor_consume_go()) {
-    $deniedAccess = visitor_summary();
-    ht_activity_log('scan.blocked', ['visitor' => visitor_id(), 'reason' => 'no_scan_credits', 'access' => $deniedAccess]);
     json_out([
         'ok' => false,
         'error' => 'You have used your free scan. Buy ' . stripe_credits() . ' more scans for ' . stripe_price_label() . ' at pay.php.',
         'pay_url' => 'pay.php',
-        'access' => $deniedAccess,
+        'access' => visitor_summary(),
     ], 402);
 }
-ht_activity_log('access.consume_scan', ['visitor' => visitor_id(), 'allowed' => true, 'access' => visitor_summary()]);
+$paidScan = (($GLOBALS['ht_scan_credit_kind'] ?? '') === 'paid');
 
 $opts = [
     'ai' => !empty($_POST['ai']),
@@ -44,12 +40,17 @@ $opts = [
     'cookies' => post_string('cookies', 8192),
 ];
 
+if ($paidScan) {
+    ht_activity_log('credit.paid_scan_started', ['visitor' => visitor_id(), 'kind' => 'live', 'url' => $url, 'ai' => $opts['ai'], 'active' => $opts['active'], 'browser_ua' => $opts['browser_ua'], 'cookies_supplied' => trim((string) $opts['cookies']) !== '']);
+}
+
 try {
     $result = run_scan($url, $opts);
 } catch (Throwable $e) {
     visitor_refund_go();
-    ht_activity_log('scan.exception', ['visitor' => visitor_id(), 'url' => $url, 'error' => get_class($e) . ': ' . $e->getMessage(), 'file' => basename($e->getFile()), 'line' => $e->getLine()]);
-    ht_activity_log('access.refund_scan', ['visitor' => visitor_id(), 'reason' => 'exception']);
+    if ($paidScan) {
+        ht_activity_log('credit.paid_scan_failed', ['visitor' => visitor_id(), 'kind' => 'live', 'url' => $url, 'error' => get_class($e) . ': ' . $e->getMessage(), 'refunded' => true]);
+    }
     ht_error_log('scan', get_class($e) . ': ' . $e->getMessage(), [
         'url' => $url,
         'file' => basename($e->getFile()),
@@ -59,13 +60,24 @@ try {
 }
 if (empty($result['ok'])) {
     visitor_refund_go();
-    ht_activity_log('access.refund_scan', ['visitor' => visitor_id(), 'reason' => 'scan_failed']);
-    ht_activity_log('scan.failed', ['visitor' => visitor_id(), 'url' => $url, 'error' => (string) ($result['error'] ?? 'Scan failed')]);
+    if ($paidScan) {
+        ht_activity_log('credit.paid_scan_failed', ['visitor' => visitor_id(), 'kind' => 'live', 'url' => $url, 'error' => (string) ($result['error'] ?? 'Scan failed'), 'refunded' => true]);
+    }
     ht_error_log('scan', (string) ($result['error'] ?? 'Scan failed'), ['url' => $url]);
 } else {
     $result['history_id'] = history_save($result);
-    ht_activity_log('scan.result', ['visitor' => visitor_id(), 'kind' => 'live', 'ok' => true, 'url' => $url, 'final_url' => (string) ($result['target']['final_url'] ?? ''), 'score' => (int) ($result['score'] ?? 0), 'grade' => (string) ($result['grade'] ?? ''), 'counts' => $result['counts'] ?? [], 'quality_score' => (int) ($result['quality']['score'] ?? 0), 'history_id' => $result['history_id'], 'duration' => $result['meta']['duration'] ?? null, 'ai_enabled' => !empty($result['ai']['enabled']), 'ai_ok' => !empty($result['ai']['ok']), 'blocked' => !empty($result['blocked'])]);
+    if ($paidScan) {
+        $issues = [];
+        foreach ((array) ($result['groups'] ?? []) as $group) {
+            foreach ((array) ($group['findings'] ?? []) as $finding) {
+                $severity = (string) ($finding['severity'] ?? '');
+                if ($severity !== 'ok') {
+                    $issues[] = strtoupper($severity) . ': ' . (string) ($finding['title'] ?? '');
+                }
+            }
+        }
+        ht_activity_log('credit.paid_scan_result', ['visitor' => visitor_id(), 'kind' => 'live', 'ok' => true, 'url' => $url, 'final_url' => (string) ($result['target']['final_url'] ?? ''), 'score' => (int) ($result['score'] ?? 0), 'grade' => (string) ($result['grade'] ?? ''), 'counts' => $result['counts'] ?? [], 'quality_score' => (int) ($result['quality']['score'] ?? 0), 'history_id' => (string) $result['history_id'], 'issues' => $issues, 'duration' => $result['meta']['duration'] ?? null, 'ai_enabled' => !empty($result['ai']['enabled']), 'ai_ok' => !empty($result['ai']['ok']), 'blocked' => !empty($result['blocked'])]);
+    }
 }
 $result['access'] = visitor_summary();
-ht_activity_log('scan.response', ['visitor' => visitor_id(), 'ok' => !empty($result['ok']), 'score' => (int) ($result['score'] ?? 0), 'history_id' => (string) ($result['history_id'] ?? ''), 'error' => (string) ($result['error'] ?? '')]);
 json_out($result);

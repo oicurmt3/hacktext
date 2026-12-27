@@ -178,22 +178,38 @@ function visitor_may_scan(): bool
  */
 function visitor_consume_go(): bool
 {
+    $GLOBALS['ht_scan_credit_kind'] = 'none';
     if (visitor_is_admin()) {
+        $GLOBALS['ht_scan_credit_kind'] = 'admin';
         return true;
     }
-    $ok = visitor_update(static function (array &$rec): bool {
+    $kind = 'none';
+    $before = 0;
+    $after = 0;
+    $ok = visitor_update(static function (array &$rec) use (&$kind, &$before, &$after): bool {
+        $before = (int) ($rec['credits'] ?? 0);
         if (empty($rec['free_used'])) {
             $rec['free_used'] = true;
+            $kind = 'free';
+            $after = $before;
             return true;
         }
-        $credits = (int) ($rec['credits'] ?? 0);
-        if ($credits > 0) {
-            $rec['credits'] = $credits - 1;
+        if ($before > 0) {
+            $rec['credits'] = $before - 1;
+            $kind = 'paid';
+            $after = $before - 1;
             return true;
         }
         return false;
     });
-    return $ok === true;
+    if ($ok !== true) {
+        return false;
+    }
+    $GLOBALS['ht_scan_credit_kind'] = $kind;
+    if ($kind === 'paid') {
+        ht_activity_log('credit.paid_scan_spent', ['visitor' => visitor_id(), 'credits_before' => $before, 'credits_after' => $after]);
+    }
+    return true;
 }
 
 /** Give back a go (e.g. the scan failed before it could run). */
@@ -202,13 +218,20 @@ function visitor_refund_go(): void
     if (visitor_is_admin()) {
         return;
     }
-    visitor_update(static function (array &$rec): void {
-        $rec['credits'] = (int) ($rec['credits'] ?? 0) + 1;
+    $before = 0;
+    $after = 0;
+    visitor_update(static function (array &$rec) use (&$before, &$after): void {
+        $before = (int) ($rec['credits'] ?? 0);
+        $rec['credits'] = $before + 1;
+        $after = $before + 1;
         if (!empty($rec['free_used'])) {
             // The consumed go was the free one — restore it as a credit instead.
             // (A credit is equivalent, so simply leave free_used as-is.)
         }
     });
+    if (($GLOBALS['ht_scan_credit_kind'] ?? '') === 'paid') {
+        ht_activity_log('credit.paid_scan_refunded', ['visitor' => visitor_id(), 'credits_before' => $before, 'credits_after' => $after]);
+    }
 }
 
 /** Add credits for a paid Stripe Checkout session (once only). */

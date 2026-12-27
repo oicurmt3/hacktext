@@ -238,7 +238,7 @@ function render_head(string $title): void
 <script type="importmap" nonce="<?= e($nonce) ?>">
 {"imports":{"three":"<?= e('./' . asset('vendor/three/three.module.min.js')) ?>"}}
 </script>
-<script nonce="<?= e($nonce) ?>">window.HACKTEXT_SHOW_3D = <?= cfg('show_3d', false) ? 'true' : 'false' ?>; window.HACKTEXT_CSRF = <?= js(csrf_token()) ?>;</script>
+<script nonce="<?= e($nonce) ?>">window.HACKTEXT_SHOW_3D = <?= cfg('show_3d', false) ? 'true' : 'false' ?>;</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -272,7 +272,6 @@ function render_foot(): void
         </p>
     </div>
 </footer>
-<script src="<?= e(asset('activity-client.js')) ?>" defer></script>
 <script src="<?= e(asset('report-tools.js')) ?>" defer></script>
 <script src="<?= e(asset('app.js')) ?>" defer></script>
 <?php if (!empty($GLOBALS['page_script'])): ?>
@@ -281,23 +280,4 @@ function render_foot(): void
 </body>
 </html>
 <?php
-}
-
-if (PHP_SAPI !== 'cli') {
-    $GLOBALS['ht_request_started'] = microtime(true);
-    ht_activity_log('http.request', [
-        'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
-        'script' => basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')),
-        'query' => (string) ($_SERVER['QUERY_STRING'] ?? ''),
-        'admin' => admin_authed(),
-    ]);
-    register_shutdown_function(static function (): void {
-        $seconds = microtime(true) - (float) ($GLOBALS['ht_request_started'] ?? microtime(true));
-        $code = http_response_code();
-        ht_activity_log('http.finish', [
-            'script' => basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')),
-            'status' => is_int($code) ? $code : 0,
-            'ms' => (int) round($seconds * 1000),
-        ]);
-    });
 }
