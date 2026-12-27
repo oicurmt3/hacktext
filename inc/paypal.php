@@ -106,6 +106,7 @@ function paypal_claim_approve(string $id): bool
     $all[$id]['status'] = 'approved';
     $all[$id]['approved_ts'] = time();
     manual_payments_save($all);
+    ht_activity_log('paypal.claim_approved', ['claim_id' => $id, 'visitor' => (string) ($claim['visitor'] ?? ''), 'ref' => (string) ($claim['ref'] ?? ''), 'credits' => (int) ($claim['credits'] ?? 0), 'amount_cents' => (int) ($claim['amount_cents'] ?? 0), 'currency' => (string) ($claim['currency'] ?? '')]);
     return true;
 }
 
@@ -117,5 +118,6 @@ function paypal_claim_dismiss(string $id): bool
     }
     unset($all[$id]);
     manual_payments_save($all);
+    ht_activity_log('paypal.claim_dismissed', ['claim_id' => $id]);
     return true;
 }

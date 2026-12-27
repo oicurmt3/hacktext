@@ -43,6 +43,7 @@ function stripe_api(string $method, string $path, array $params = []): array
 {
     $secret = stripe_secret_key();
     if ($secret === '') {
+        ht_activity_log('stripe_api.skipped', ['method' => strtoupper($method), 'path' => $path, 'reason' => 'not_configured']);
         return ['error' => ['message' => 'Stripe is not configured.']];
     }
     $url = 'https://api.stripe.com/v1/' . ltrim($path, '/');
@@ -72,19 +73,29 @@ function stripe_api(string $method, string $path, array $params = []): array
     $raw = curl_exec($ch);
     $errno = curl_errno($ch);
     $err = curl_error($ch);
+    $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
     if (!is_string($raw) || $raw === '') {
-        return ['error' => ['message' => $errno ? ('Stripe request failed: ' . $err) : 'Stripe returned an empty response.']];
+        $message = $errno ? ('Stripe request failed: ' . $err) : 'Stripe returned an empty response.';
+        ht_activity_log('stripe_api.result', ['method' => strtoupper($method), 'path' => $path, 'http_status' => $http, 'ok' => false, 'error' => $message]);
+        return ['error' => ['message' => $message]];
     }
     $json = json_decode($raw, true);
-    return is_array($json) ? $json : ['error' => ['message' => 'Unexpected response from Stripe.']];
+    if (!is_array($json)) {
+        ht_activity_log('stripe_api.result', ['method' => strtoupper($method), 'path' => $path, 'http_status' => $http, 'ok' => false, 'error' => 'Unexpected response from Stripe.']);
+        return ['error' => ['message' => 'Unexpected response from Stripe.']];
+    }
+    $errorMessage = is_array($json['error'] ?? null) ? (string) ($json['error']['message'] ?? '') : '';
+    ht_activity_log('stripe_api.result', ['method' => strtoupper($method), 'path' => $path, 'http_status' => $http, 'ok' => $errorMessage === '' && empty($json['error']), 'error' => $errorMessage]);
+    return $json;
 }
 
 /** Create a Checkout Session for the configured scan pack and return the Stripe response. */
 function stripe_create_checkout(string $visitor): array
 {
     $base = ht_base_url();
-    return stripe_api('POST', 'checkout/sessions', [
+    ht_activity_log('stripe_create_checkout.call', ['visitor' => $visitor, 'amount_cents' => stripe_price_cents(), 'currency' => stripe_currency(), 'credits' => stripe_credits()]);
+    $result = stripe_api('POST', 'checkout/sessions', [
         'mode' => 'payment',
         'success_url' => $base . '/pay.php?session_id={CHECKOUT_SESSION_ID}',
         'cancel_url' => $base . '/index.php',
@@ -101,9 +112,14 @@ function stripe_create_checkout(string $visitor): array
             ],
         ],
     ]);
+    ht_activity_log('stripe_create_checkout.result', ['visitor' => $visitor, 'ok' => empty($result['error']), 'session_id' => (string) ($result['id'] ?? ''), 'url' => (string) ($result['url'] ?? ''), 'status' => (string) ($result['status'] ?? ''), 'payment_status' => (string) ($result['payment_status'] ?? ''), 'amount_total' => (int) ($result['amount_total'] ?? 0), 'currency' => (string) ($result['currency'] ?? ''), 'error' => (string) ($result['error']['message'] ?? '')]);
+    return $result;
 }
 
 function stripe_get_checkout(string $sessionId): array
 {
-    return stripe_api('GET', 'checkout/sessions/' . rawurlencode($sessionId));
+    ht_activity_log('stripe_get_checkout.call', ['session_id' => $sessionId]);
+    $result = stripe_api('GET', 'checkout/sessions/' . rawurlencode($sessionId));
+    ht_activity_log('stripe_get_checkout.result', ['session_id' => $sessionId, 'ok' => empty($result['error']), 'status' => (string) ($result['status'] ?? ''), 'payment_status' => (string) ($result['payment_status'] ?? ''), 'amount_total' => (int) ($result['amount_total'] ?? 0), 'currency' => (string) ($result['currency'] ?? ''), 'error' => (string) ($result['error']['message'] ?? '')]);
+    return $result;
 }

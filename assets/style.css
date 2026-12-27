@@ -370,6 +370,9 @@ button.secondary:hover { background: var(--border); }
 .error-meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; }
 .error-message { margin: 6px 0 0; overflow-wrap: anywhere; }
 .error-context { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.activity-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.activity-toolbar input[type="search"] { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); min-width: 220px; }
+.activity-json { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--surface-2); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Site quality */
 .quality { margin-top: 28px; }

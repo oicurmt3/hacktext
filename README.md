@@ -147,6 +147,21 @@ checking the money arrived in PayPal, click **Approve — add scans** and the
 configured number of scans is added to that visitor. No PayPal API keys are
 needed.
 
+### Activity log
+
+Admin → **Activity log** (`activity-log.php`) is the server-side trace of the
+whole app: every request and response status, page view, payment click and
+Stripe/PayPal call and result, credit change, scan stage, HTTP fetch, history
+save and admin action. Every scan check is logged as a `scan.check` event with
+its function name, duration, finding counts and finding titles.
+
+The last 10,000 events are kept in the protected `data/activity.log`
+(JSON lines). The page has a filter and **Download JSON** / **Download CSV**
+buttons (downloads are logged too). Report PDF exports are recorded via a small
+CSRF-protected client beacon. Every event carries a visitor id and a per-request
+trace id. Secrets, cookies and keys are stripped before writing; scan page
+bodies are not logged.
+
 ## Configuration
 
 Secrets are read server-side from `~/.dsh/.env` and are never printed or sent
@@ -182,6 +197,8 @@ bundled at `inc/cacert.pem`.
 - `inc/history.php` - scan-history storage.
 - `inc/credits.php` - visitor cookie, free scan + paid credits.
 - `inc/stripe.php` - Stripe Checkout helper.
+- `inc/activity.php` - activity log + logged scan-check wrapper.
+- `activity-log.php` - admin viewer/downloader for the activity log.
 - `pay.php` - buy 10 scans for $10 (Stripe Checkout) and verify the payment.
 - `admin.php` - hidden password-protected admin page (unlimited scans + stats).
 - `data/` - history file (denied by `.htaccess`).

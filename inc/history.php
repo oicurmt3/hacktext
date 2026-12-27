@@ -58,12 +58,14 @@ function history_save(array $result): string
     $entries = history_load();
     array_unshift($entries, $entry);
     history_write(array_slice($entries, 0, 500));
+    ht_activity_log('history.saved', ['id' => $id, 'visitor' => (string) $entry['owner'], 'owner' => (string) $entry['owner'], 'target' => (string) ($result['target']['url'] ?? ''), 'kind' => !empty($result['snapshot']) ? 'snapshot' : 'live', 'score' => (int) ($result['score'] ?? 0), 'grade' => (string) ($result['grade'] ?? '')]);
     return $id;
 }
 
 function history_clear(): void
 {
     history_write([]);
+    ht_activity_log('history.cleared', ['visitor' => function_exists('visitor_id') ? visitor_id() : '']);
 }
 
 function history_delete(string $id): void
@@ -74,4 +76,5 @@ function history_delete(string $id): void
     $entries = history_load();
     $entries = array_values(array_filter($entries, static fn (array $e): bool => (string) ($e['id'] ?? '') !== $id));
     history_write($entries);
+    ht_activity_log('history.deleted', ['id' => $id, 'visitor' => function_exists('visitor_id') ? visitor_id() : '']);
 }

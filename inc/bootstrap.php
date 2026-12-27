@@ -10,6 +10,7 @@ $GLOBALS['app_config'] = require __DIR__ . '/config.php';
 require __DIR__ . '/settings.php';
 require __DIR__ . '/errors.php';
 ht_install_error_tracking();
+require __DIR__ . '/activity.php';
 require __DIR__ . '/credits.php';
 
 date_default_timezone_set((string) ($GLOBALS['app_config']['timezone'] ?? 'Australia/Perth'));
@@ -190,6 +191,7 @@ function render_admin_nav(): void
         'errors.php' => 'Errors',
         'insights.php' => 'Insights',
         'payments.php' => 'Payments',
+        'activity-log.php' => 'Activity log',
         'index.php' => 'Scanner',
     ];
     ?>
@@ -236,7 +238,7 @@ function render_head(string $title): void
 <script type="importmap" nonce="<?= e($nonce) ?>">
 {"imports":{"three":"<?= e('./' . asset('vendor/three/three.module.min.js')) ?>"}}
 </script>
-<script nonce="<?= e($nonce) ?>">window.HACKTEXT_SHOW_3D = <?= cfg('show_3d', false) ? 'true' : 'false' ?>;</script>
+<script nonce="<?= e($nonce) ?>">window.HACKTEXT_SHOW_3D = <?= cfg('show_3d', false) ? 'true' : 'false' ?>; window.HACKTEXT_CSRF = <?= js(csrf_token()) ?>;</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -270,6 +272,7 @@ function render_foot(): void
         </p>
     </div>
 </footer>
+<script src="<?= e(asset('activity-client.js')) ?>" defer></script>
 <script src="<?= e(asset('report-tools.js')) ?>" defer></script>
 <script src="<?= e(asset('app.js')) ?>" defer></script>
 <?php if (!empty($GLOBALS['page_script'])): ?>
@@ -278,4 +281,23 @@ function render_foot(): void
 </body>
 </html>
 <?php
+}
+
+if (PHP_SAPI !== 'cli') {
+    $GLOBALS['ht_request_started'] = microtime(true);
+    ht_activity_log('http.request', [
+        'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+        'script' => basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')),
+        'query' => (string) ($_SERVER['QUERY_STRING'] ?? ''),
+        'admin' => admin_authed(),
+    ]);
+    register_shutdown_function(static function (): void {
+        $seconds = microtime(true) - (float) ($GLOBALS['ht_request_started'] ?? microtime(true));
+        $code = http_response_code();
+        ht_activity_log('http.finish', [
+            'script' => basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')),
+            'status' => is_int($code) ? $code : 0,
+            'ms' => (int) round($seconds * 1000),
+        ]);
+    });
 }

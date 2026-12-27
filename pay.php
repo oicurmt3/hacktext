@@ -6,7 +6,7 @@ require __DIR__ . '/inc/stripe.php';
 require __DIR__ . '/inc/testpay.php';
 require __DIR__ . '/inc/paypal.php';
 
-visitor_id();   // create the visitor cookie before any output
+$visitorId = visitor_id();   // create the visitor cookie before any output
 
 $message = '';
 $error = '';
@@ -17,34 +17,47 @@ $paypalReady = $paypal['enabled'] && $paypal['link'] !== '';
 $showDummy = !$stripeLive && !$paypalReady;
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'checkout') {
+    ht_activity_log('click.pay_card', ['visitor' => $visitorId, 'mode' => $showDummy ? 'dummy' : ($stripeLive ? 'stripe' : 'unavailable'), 'test_mode' => $testMode]);
     if ($testMode) {
         if ($showDummy) {
-            $session = testpay_create(visitor_id());
+            $session = testpay_create($visitorId);
             visitor_add_pending_session($session['id']);
+            ht_activity_log('checkout.session_created', ['visitor' => $visitorId, 'provider' => 'testpay', 'session_id' => $session['id'], 'url' => $session['url'], 'amount_cents' => stripe_price_cents(), 'currency' => stripe_currency(), 'credits' => stripe_credits()]);
+            ht_activity_log('checkout.redirect', ['visitor' => $visitorId, 'provider' => 'testpay', 'session_id' => $session['id'], 'to' => 'pay-test.php']);
             header('Location: ' . $session['url'], true, 303);
             exit;
         }
         $error = 'Stripe Checkout is not live right now. Use PayPal instead.';
+        ht_activity_log('checkout.error', ['visitor' => $visitorId, 'message' => $error]);
     } elseif (!stripe_configured()) {
         $error = 'Payments are not configured yet (the Stripe key is missing).';
+        ht_activity_log('checkout.error', ['visitor' => $visitorId, 'message' => $error]);
     } else {
-        $session = stripe_create_checkout(visitor_id());
+        $session = stripe_create_checkout($visitorId);
         if (!empty($session['id']) && !empty($session['url'])) {
             visitor_add_pending_session((string) $session['id']);
+            ht_activity_log('checkout.session_created', ['visitor' => $visitorId, 'provider' => 'stripe', 'session_id' => $session['id'], 'url' => $session['url'], 'amount_cents' => stripe_price_cents(), 'currency' => stripe_currency(), 'credits' => stripe_credits()]);
+            ht_activity_log('checkout.redirect', ['visitor' => $visitorId, 'provider' => 'stripe', 'session_id' => $session['id'], 'to' => 'stripe_checkout']);
             header('Location: ' . $session['url'], true, 303);
             exit;
         }
         $error = 'Could not start the payment: ' . (string) ($session['error']['message'] ?? 'unknown error');
+        ht_activity_log('checkout.error', ['visitor' => $visitorId, 'message' => $error]);
     }
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'paypal_start') {
+    ht_activity_log('click.pay_pal', ['visitor' => $visitorId]);
     if (!csrf_verify(post_string('csrf', 128))) {
         $error = 'Your session expired. Refresh the page and try again.';
+        ht_activity_log('paypal.start.error', ['visitor' => $visitorId, 'reason' => 'csrf']);
     } elseif (!$paypalReady) {
         $error = 'PayPal is not available right now.';
+        ht_activity_log('paypal.start.error', ['visitor' => $visitorId, 'reason' => 'not_available']);
     } else {
-        paypal_claim_create(visitor_id());
+        $claim = paypal_claim_create($visitorId);
+        ht_activity_log('paypal.claim_created', ['visitor' => $visitorId, 'claim_id' => (string) ($claim['id'] ?? ''), 'ref' => (string) ($claim['ref'] ?? ''), 'amount_cents' => (int) ($claim['amount_cents'] ?? 0), 'currency' => (string) ($claim['currency'] ?? ''), 'credits' => (int) ($claim['credits'] ?? 0)]);
+        ht_activity_log('paypal.redirect', ['visitor' => $visitorId, 'claim_id' => (string) ($claim['id'] ?? ''), 'link' => $paypal['link']]);
         header('Location: ' . $paypal['link'], true, 303);
         exit;
     }
@@ -52,49 +65,65 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
 
 if (($_GET['cancel'] ?? '') === '1') {
     $message = 'Payment cancelled. No charge was made.';
+    ht_activity_log('pay.cancel_return', ['visitor' => $visitorId]);
 }
 
 $sid = trim((string) ($_GET['session_id'] ?? ''));
 if ($sid !== '') {
+    ht_activity_log('pay.return_from_stripe', ['visitor' => $visitorId, 'session_id' => $sid, 'test_mode' => $testMode]);
     if (!$testMode && !stripe_configured()) {
         $error = 'Payments are not configured yet.';
+        ht_activity_log('stripe.verify.error', ['visitor' => $visitorId, 'session_id' => $sid, 'message' => $error]);
     } else {
         $session = payment_lookup_session($sid);
+        $returnVisitor = (string) ($session['metadata']['visitor'] ?? ($session['client_reference_id'] ?? ''));
+        ht_activity_log('stripe.verify.result', ['visitor' => $visitorId, 'session_id' => $sid, 'payment_status' => (string) ($session['payment_status'] ?? ''), 'amount_total' => (int) ($session['amount_total'] ?? 0), 'currency' => strtolower((string) ($session['currency'] ?? '')), 'visitor_match' => $returnVisitor === $visitorId, 'error' => (string) ($session['error']['message'] ?? '')]);
         if (!empty($session['error'])) {
             $error = 'Could not verify the payment: ' . (string) ($session['error']['message'] ?? '');
+            ht_activity_log('stripe.verify.error', ['visitor' => $visitorId, 'session_id' => $sid, 'message' => $error]);
         } elseif ((string) ($session['payment_status'] ?? '') !== 'paid') {
             $message = 'Payment not completed yet. If you just paid, refresh in a moment.';
+            ht_activity_log('stripe.verify.not_paid', ['visitor' => $visitorId, 'session_id' => $sid, 'payment_status' => (string) ($session['payment_status'] ?? '')]);
         } elseif ((string) ($session['metadata']['visitor'] ?? ($session['client_reference_id'] ?? '')) !== visitor_id()) {
             $error = 'That payment belongs to a different browser.';
+            ht_activity_log('stripe.verify.visitor_mismatch', ['visitor' => $visitorId, 'session_id' => $sid]);
         } elseif ((int) ($session['amount_total'] ?? 0) !== stripe_price_cents() || strtolower((string) ($session['currency'] ?? '')) !== stripe_currency()) {
             $error = 'That payment amount did not match.';
+            ht_activity_log('stripe.verify.amount_mismatch', ['visitor' => $visitorId, 'session_id' => $sid, 'got_cents' => (int) ($session['amount_total'] ?? 0), 'expected_cents' => stripe_price_cents(), 'got_currency' => (string) ($session['currency'] ?? ''), 'expected_currency' => stripe_currency()]);
         } else {
             $added = visitor_credit_session($sid);
             $message = $added ? ('Thanks! ' . stripe_credits() . ' scans have been added.') : 'This payment was already credited.';
+            ht_activity_log('credits.granted', ['visitor' => $visitorId, 'session_id' => $sid, 'added' => $added, 'credits' => stripe_credits()]);
         }
     }
 }
 
 if ($sid === '' && ($_GET['check'] ?? '') === '1' && !$testMode && stripe_configured()) {
+    ht_activity_log('click.check_pending', ['visitor' => $visitorId]);
     $pending = visitor_record()['pending_sessions'] ?? [];
+    ht_activity_log('check_pending.list', ['visitor' => $visitorId, 'count' => count((array) $pending)]);
     foreach ((array) $pending as $psid) {
         $ps = payment_lookup_session((string) $psid);
+        ht_activity_log('check_pending.lookup', ['visitor' => $visitorId, 'session_id' => (string) $psid, 'payment_status' => (string) ($ps['payment_status'] ?? ''), 'amount_total' => (int) ($ps['amount_total'] ?? 0), 'visitor_match' => ((string) ($ps['metadata']['visitor'] ?? '') === visitor_id()), 'error' => (string) ($ps['error']['message'] ?? '')]);
         if ((string) ($ps['payment_status'] ?? '') === 'paid'
             && (string) ($ps['metadata']['visitor'] ?? '') === visitor_id()
             && (int) ($ps['amount_total'] ?? 0) === stripe_price_cents()
         ) {
             if (visitor_credit_session((string) $psid)) {
                 $message = 'Thanks! ' . stripe_credits() . ' scans have been added.';
+                ht_activity_log('credits.granted', ['visitor' => $visitorId, 'session_id' => (string) $psid, 'added' => true, 'credits' => stripe_credits(), 'source' => 'check_pending']);
             }
         }
     }
     if ($message === '') {
         $message = 'No new completed payment was found.';
+        ht_activity_log('check_pending.none', ['visitor' => $visitorId]);
     }
 }
 
 $access = visitor_summary();
 $myClaim = $paypalReady ? paypal_claim_for_visitor(visitor_id()) : null;
+ht_activity_log('pay.page_view', ['visitor' => $visitorId, 'test_mode' => $testMode, 'stripe_live' => $stripeLive, 'paypal_ready' => $paypalReady, 'show_dummy' => $showDummy, 'message' => $message, 'error' => $error, 'remaining' => (int) ($access['remaining'] ?? 0), 'has_paypal_claim' => $myClaim !== null]);
 render_head('Buy more scans');
 ?>
 <section class="login">

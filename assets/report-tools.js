@@ -267,6 +267,15 @@ function groupPoints(g) {
             a.click();
             a.remove();
             setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+            if (typeof window.HTActivityLog === 'function') {
+                window.HTActivityLog('download.report_pdf', {
+                    entries: entries.length,
+                    filename: filename,
+                    reports: entries.slice(0, 20).map(function (e) {
+                        return { id: e.id || e.history_id || '', url: (e.target && e.target.url) || '' };
+                    })
+                });
+            }
             return true;
         } catch (e) {
             return false;

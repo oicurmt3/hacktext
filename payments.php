@@ -52,6 +52,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
                     'credits' => (int) $credits,
                 ];
                 if (app_settings_save($all)) {
+                    ht_activity_log('admin.settings_saved', ['area' => 'stripe', 'test_mode' => $testMode, 'price_cents' => $cents, 'currency' => $currency, 'credits' => (int) $credits, 'key_present' => ($secret !== '' || $cur['secret_key'] !== ''), 'key_updated' => $secret !== '']);
                     header('Location: payments.php?saved=1');
                     exit;
                 }
@@ -75,6 +76,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
             $all = app_settings_load();
             $all['paypal'] = ['enabled' => $paypalEnabled, 'link' => $paypalLink];
             if (app_settings_save($all)) {
+                ht_activity_log('admin.settings_saved', ['area' => 'paypal', 'enabled' => $paypalEnabled, 'link' => $paypalLink]);
                 header('Location: payments.php?saved=1');
                 exit;
             }
