@@ -192,6 +192,16 @@
         return out;
     }
 
+    // AI replies can name their own provider — show it neutrally as "AI".
+    function aiClean(text) {
+        return String(text || '')
+            .replace(/\s*\(\s*DeepSeek(?:\s+AI)?\s*\)/gi, '')
+            .replace(/DeepSeek\s+AI/gi, 'AI')
+            .replace(/DeepSeek/gi, 'AI')
+            .replace(/ {2,}/g, ' ')
+            .replace(/ +([.,;:])/g, '$1');
+    }
+
     function renderAi(ai, groups) {
         const section = el('section', 'ai');
         section.append(el('h2', null, 'AI analysis'));
@@ -205,7 +215,7 @@
             return section;
         }
         section.append(el('p', 'hint ai-caveat', 'The AI only knows what the scanner could see. Server-side protections it cannot see may already exist — treat its suggestions as things to check.'));
-        if (ai.summary) section.append(el('p', 'ai-summary', ai.summary));
+        if (ai.summary) section.append(el('p', 'ai-summary', aiClean(ai.summary)));
 
         function renderRisks(title, list) {
             if (!list || !list.length) return;
@@ -214,13 +224,13 @@
                 const li = el('li', 'ai-item sev-' + r.severity);
                 const head = el('div', 'f-head');
                 head.append(el('span', 'badge sev-' + r.severity, SEV_LABEL[r.severity] || r.severity));
-                head.append(el('span', null, r.title));
+                head.append(el('span', null, aiClean(r.title)));
                 li.append(head);
-                if (r.detail) li.append(el('div', 'f-detail', r.detail));
+                if (r.detail) li.append(el('div', 'f-detail', aiClean(r.detail)));
                 if (r.fix) {
                     const fix = el('div', 'f-fix');
                     fix.append(el('strong', null, 'Fix: '));
-                    fix.append(document.createTextNode(r.fix));
+                    fix.append(document.createTextNode(aiClean(r.fix)));
                     li.append(fix);
                 }
                 ul.append(li);
@@ -234,7 +244,7 @@
         const recos = buildRecommendations(ai, groups);
         if (recos.length) {
             const ul = el('ul', 'reco');
-            recos.forEach(function (r) { ul.append(el('li', null, r)); });
+            recos.forEach(function (r) { ul.append(el('li', null, aiClean(r))); });
             section.append(el('h3', null, 'Recommendations'), ul);
         }
         return section;
@@ -354,19 +364,19 @@
         if (ai && ai.enabled && ai.ok) {
             L.push('[AI analysis]');
             L.push('Note: the AI only knows what the scanner could see. Server-side protections it cannot see may already exist.');
-            if (ai.summary) L.push(ai.summary);
+            if (ai.summary) L.push(aiClean(ai.summary));
             if (ai.security && ai.security.length) {
                 L.push('Security risks:');
-                ai.security.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' - Fix: ' + r.fix : '')); });
+                ai.security.forEach(function (r) { L.push('- [' + r.severity + '] ' + aiClean(r.title) + (r.fix ? ' - Fix: ' + aiClean(r.fix) : '')); });
             }
             if (ai.privacy && ai.privacy.length) {
                 L.push('Privacy risks:');
-                ai.privacy.forEach(function (r) { L.push('- [' + r.severity + '] ' + r.title + (r.fix ? ' - Fix: ' + r.fix : '')); });
+                ai.privacy.forEach(function (r) { L.push('- [' + r.severity + '] ' + aiClean(r.title) + (r.fix ? ' - Fix: ' + aiClean(r.fix) : '')); });
             }
             const recos = buildRecommendations(ai, data.groups);
             if (recos.length) {
                 L.push('Recommendations:');
-                recos.forEach(function (r) { L.push('- ' + r); });
+                recos.forEach(function (r) { L.push('- ' + aiClean(r)); });
             }
         }
         return L.join('\n');

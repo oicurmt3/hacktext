@@ -133,10 +133,10 @@ render_head('Insights');
         <ul class="findings">
             <?php foreach ($suggestionItems as $s): ?>
                 <?php
-                $kind = html_entity_decode((string) ($s['kind'] ?? 'suggestion'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                $title = html_entity_decode((string) ($s['title'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                $why = html_entity_decode((string) ($s['why'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                $rule = html_entity_decode((string) ($s['rule'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $kind = ai_scrub_vendor(html_entity_decode((string) ($s['kind'] ?? 'suggestion'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $title = ai_scrub_vendor(html_entity_decode((string) ($s['title'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $why = ai_scrub_vendor(html_entity_decode((string) ($s['why'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $rule = ai_scrub_vendor(html_entity_decode((string) ($s['rule'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
                 ?>
                 <li class="finding sev-info">
                     <div class="f-head">

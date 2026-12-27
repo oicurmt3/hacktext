@@ -306,18 +306,42 @@ PROMPT;
         // The model did not return clean JSON; show the raw text instead.
         $result['ok'] = true;
         $result['raw'] = $reply['text'];
-        $result['summary'] = $reply['text'];
+        $result['summary'] = ai_scrub_vendor($reply['text']);
         return $result;
     }
 
     $result['ok'] = true;
-    $result['summary'] = (string) ($decoded['summary'] ?? '');
-    $result['security'] = normalize_ai_risks($decoded['security_risks'] ?? []);
-    $result['privacy'] = normalize_ai_risks($decoded['privacy_risks'] ?? []);
+    $result['summary'] = ai_scrub_vendor((string) ($decoded['summary'] ?? ''));
+    $result['security'] = ai_scrub_risks(normalize_ai_risks($decoded['security_risks'] ?? []));
+    $result['privacy'] = ai_scrub_risks(normalize_ai_risks($decoded['privacy_risks'] ?? []));
     $recs = $decoded['recommendations'] ?? [];
-    $result['recommendations'] = is_array($recs) ? array_values(array_filter(array_map('strval', $recs))) : [];
+    $result['recommendations'] = is_array($recs) ? array_values(array_map('ai_scrub_vendor', array_filter(array_map('strval', $recs)))) : [];
 
     return $result;
+}
+
+/** The AI can name its own provider — show it neutrally as "AI". */
+function ai_scrub_vendor(string $text): string
+{
+    $text = preg_replace('~\s*\(\s*DeepSeek(?:\s+AI)?\s*\)~i', '', $text) ?? $text;
+    $text = preg_replace('~DeepSeek\s+AI~i', 'AI', $text) ?? $text;
+    $text = preg_replace('~DeepSeek~i', 'AI', $text) ?? $text;
+    $text = preg_replace('~ {2,}~', ' ', $text) ?? $text;
+    $text = preg_replace('~ +([.,;:])~', '$1', $text) ?? $text;
+    return trim($text);
+}
+
+function ai_scrub_risks(array $risks): array
+{
+    foreach ($risks as &$risk) {
+        foreach (['title', 'detail', 'fix'] as $key) {
+            if (isset($risk[$key])) {
+                $risk[$key] = ai_scrub_vendor((string) $risk[$key]);
+            }
+        }
+    }
+    unset($risk);
+    return $risks;
 }
 
 function normalize_ai_risks(mixed $risks): array
