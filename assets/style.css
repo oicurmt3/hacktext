@@ -251,6 +251,7 @@ button.primary:disabled { opacity: 0.6; cursor: wait; }
 .scan-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .scan-table th, .scan-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .scan-table .scan-url { word-break: break-word; max-width: 360px; }
+.scan-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
 
 .ai { margin-top: 8px; }
 .ai-summary { margin-top: 0; }

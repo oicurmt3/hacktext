@@ -41,6 +41,7 @@
 
     const SEV_LABEL = { high: 'High', medium: 'Medium', low: 'Low', info: 'Info', ok: 'Pass' };
     let lastData = null;
+    const T = window.HTReportTools;
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -87,7 +88,7 @@
         pdfBtn.type = 'button';
         pdfBtn.id = 'pdf-button';
         pdfBtn.addEventListener('click', function () {
-            downloadPdf([lastData], 'hacktext-report.pdf');
+            T.downloadPdf([lastData], 'hacktext-report.pdf');
         });
         actions.append(pdfBtn);
 
@@ -121,14 +122,6 @@
         return wrap;
     }
 
-    function findingCopyText(f) {
-        const lines = ['[' + (SEV_LABEL[f.severity] || f.severity) + '] ' + f.title];
-        if (f.detail) lines.push(f.detail);
-        if (f.caveat) lines.push('Could be a false positive: ' + f.caveat);
-        if (f.fix) lines.push('Fix: ' + f.fix);
-        return lines.join('\n');
-    }
-
     function findingCopyButton(f) {
         const btn = el('button', 'finding-copy');
         btn.type = 'button';
@@ -137,7 +130,7 @@
         btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
         btn.addEventListener('click', async function (e) {
             e.stopPropagation();
-            const ok = await copyText(findingCopyText(f));
+            const ok = await T.copyText(T.findingCopyText(f));
             btn.textContent = ok ? '✓' : '✗';
             setTimeout(function () { btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>'; }, 1200);
         });
@@ -201,38 +194,6 @@
         return wrap;
     }
 
-    function buildRecommendations(ai, groups) {
-        const seen = new Set();
-        const out = [];
-        function add(text) {
-            const t = String(text || '').trim();
-            if (!t) return;
-            const key = t.toLowerCase();
-            if (seen.has(key)) return;
-            seen.add(key);
-            out.push(t);
-        }
-        if (ai) {
-            (ai.recommendations || []).forEach(add);
-        }
-        (groups || []).forEach(function (g) {
-            g.findings.forEach(function (f) {
-                if (f.severity !== 'ok' && f.fix) add(f.fix);
-            });
-        });
-        return out;
-    }
-
-    // AI replies can name their own provider — show it neutrally as "AI".
-    function aiClean(text) {
-        return String(text || '')
-            .replace(/\s*\(\s*DeepSeek(?:\s+AI)?\s*\)/gi, '')
-            .replace(/DeepSeek\s+AI/gi, 'AI')
-            .replace(/DeepSeek/gi, 'AI')
-            .replace(/ {2,}/g, ' ')
-            .replace(/ +([.,;:])/g, '$1');
-    }
-
     function renderAi(ai, groups) {
         const section = el('section', 'ai');
         section.append(el('h2', null, 'AI analysis'));
@@ -246,7 +207,7 @@
             return section;
         }
         section.append(el('p', 'hint ai-caveat', 'The AI only knows what the scanner could see. Server-side protections it cannot see may already exist — treat its suggestions as things to check.'));
-        if (ai.summary) section.append(el('p', 'ai-summary', aiClean(ai.summary)));
+        if (ai.summary) section.append(el('p', 'ai-summary', T.aiClean(ai.summary)));
 
         function renderRisks(title, list) {
             if (!list || !list.length) return;
@@ -255,14 +216,14 @@
                 const li = el('li', 'ai-item sev-' + r.severity);
                 const head = el('div', 'f-head');
                 head.append(el('span', 'badge sev-' + r.severity, SEV_LABEL[r.severity] || r.severity));
-                head.append(el('span', null, aiClean(r.title)));
+                head.append(el('span', null, T.aiClean(r.title)));
                 head.append(findingCopyButton(r));
                 li.append(head);
-                if (r.detail) li.append(el('div', 'f-detail', aiClean(r.detail)));
+                if (r.detail) li.append(el('div', 'f-detail', T.aiClean(r.detail)));
                 if (r.fix) {
                     const fix = el('div', 'f-fix');
                     fix.append(el('strong', null, 'Fix: '));
-                    fix.append(document.createTextNode(aiClean(r.fix)));
+                    fix.append(document.createTextNode(T.aiClean(r.fix)));
                     li.append(fix);
                 }
                 ul.append(li);
@@ -273,10 +234,10 @@
         renderRisks('Security risks', ai.security);
         renderRisks('Privacy risks', ai.privacy);
 
-        const recos = buildRecommendations(ai, groups);
+        const recos = T.buildRecommendations(ai, groups);
         if (recos.length) {
             const ul = el('ul', 'reco');
-            recos.forEach(function (r) { ul.append(el('li', null, aiClean(r))); });
+            recos.forEach(function (r) { ul.append(el('li', null, T.aiClean(r))); });
             section.append(el('h3', null, 'Recommendations'), ul);
         }
         return section;
@@ -355,88 +316,10 @@
 
     /* ---------------- copy report ---------------- */
 
-    function buildReportText(data) {
-        const L = [];
-        L.push('HackText security & privacy report');
-        L.push('================================');
-        L.push('Target: ' + data.target.url);
-        L.push('Final URL: ' + data.target.final_url);
-        L.push('HTTP status: ' + data.target.status);
-        L.push('Score: ' + data.score + '/100 (grade ' + data.grade + ')');
-        L.push('Findings: ' + data.counts.high + ' high, ' + data.counts.medium + ' medium, ' + data.counts.low + ' low, ' + data.counts.info + ' info');
-        L.push('Note: HackText only sees what a site sends to a browser. Server-side protections (rate limiting, validation, firewall rules) cannot be seen from outside, so a finding may be a false positive — treat results as pointers, not proof.');
-        L.push('');
-
-        data.groups.forEach(function (g) {
-            L.push('[' + g.title + ']');
-            g.findings.forEach(function (f) {
-                L.push('- [' + f.severity.toUpperCase() + '] ' + f.title);
-                if (f.detail) L.push('    ' + f.detail);
-                if (f.caveat) L.push('    Could be a false positive: ' + f.caveat);
-                if (f.fix) L.push('    Fix: ' + f.fix);
-            });
-            L.push('');
-        });
-
-        if (data.quality) {
-            L.push('[Site quality] (' + data.quality.score + '/100, grade ' + data.quality.grade + ' — not counted in the security score)');
-            data.quality.groups.forEach(function (g) {
-                L.push('[' + g.title + ']');
-                g.findings.forEach(function (f) {
-                    L.push('- [' + f.severity.toUpperCase() + '] ' + f.title);
-                    if (f.detail) L.push('    ' + f.detail);
-                    if (f.caveat) L.push('    Could be a false positive: ' + f.caveat);
-                    if (f.fix) L.push('    Fix: ' + f.fix);
-                });
-                L.push('');
-            });
-        }
-
-        const ai = data.ai;
-        if (ai && ai.enabled && ai.ok) {
-            L.push('[AI analysis]');
-            L.push('Note: the AI only knows what the scanner could see. Server-side protections it cannot see may already exist.');
-            if (ai.summary) L.push(aiClean(ai.summary));
-            if (ai.security && ai.security.length) {
-                L.push('Security risks:');
-                ai.security.forEach(function (r) { L.push('- [' + r.severity + '] ' + aiClean(r.title) + (r.fix ? ' - Fix: ' + aiClean(r.fix) : '')); });
-            }
-            if (ai.privacy && ai.privacy.length) {
-                L.push('Privacy risks:');
-                ai.privacy.forEach(function (r) { L.push('- [' + r.severity + '] ' + aiClean(r.title) + (r.fix ? ' - Fix: ' + aiClean(r.fix) : '')); });
-            }
-            const recos = buildRecommendations(ai, data.groups);
-            if (recos.length) {
-                L.push('Recommendations:');
-                recos.forEach(function (r) { L.push('- ' + aiClean(r)); });
-            }
-        }
-        return L.join('\n');
-    }
-
-    async function copyText(text) {
-        try {
-            await navigator.clipboard.writeText(text);
-            return true;
-        } catch (e) {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            ta.setAttribute('readonly', '');
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            let ok = false;
-            try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
-            document.body.removeChild(ta);
-            return ok;
-        }
-    }
-
     async function copyReport() {
         if (!lastData) return;
         const btn = document.getElementById('copy-button');
-        const ok = await copyText(buildReportText(lastData));
+        const ok = await T.copyText(T.buildReportText(lastData));
         if (btn) {
             const original = btn.textContent;
             btn.textContent = ok ? 'Copied ✓' : 'Copy failed';
@@ -444,12 +327,10 @@
         }
     }
 
-    const SHARE_QUESTION = 'Can you analyse this HackText security & privacy report for me? Please verify and evaluate its findings and suggested fixes — flag anything that may be a false positive (the scanner can only see what a site sends a browser, so server-side protections may be invisible from outside). Then give your own findings and suggested fixes.';
-
     async function shareReport() {
         if (!lastData) return;
         const btn = document.getElementById('share-button');
-        const text = SHARE_QUESTION + '\n\n' + buildReportText(lastData);
+        const text = T.SHARE_QUESTION + '\n\n' + T.buildReportText(lastData);
         if (navigator.share) {
             try {
                 await navigator.share({ title: 'HackText security & privacy report', text: text });
@@ -459,124 +340,11 @@
             }
         }
         // No Web Share API (or it failed) — fall back to copying the same text.
-        const ok = await copyText(text);
+        const ok = await T.copyText(text);
         if (btn) {
             const original = btn.textContent;
             btn.textContent = ok ? 'Copied ✓' : 'Copy failed';
             setTimeout(function () { btn.textContent = original; }, 1500);
-        }
-    }
-
-    /* ---------------- PDF export ---------------- */
-
-    function pdfSafeText(text) {
-        return String(text)
-            .replace(/[\u2018\u2019]/g, "'")
-            .replace(/[\u201C\u201D]/g, '"')
-            .replace(/[\u2013\u2014]/g, '-')
-            .replace(/\u2026/g, '...')
-            .replace(/\u00b7/g, '-')
-            .replace(/\u00a0/g, ' ')
-            .replace(/[^\x20-\x7E]/g, '?');
-    }
-
-    function pdfEscape(text) {
-        return pdfSafeText(text).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-    }
-
-    function pdfWrap(line, maxChars) {
-        const out = [];
-        let rest = line;
-        while (rest.length > maxChars) {
-            let cut = rest.lastIndexOf(' ', maxChars);
-            if (cut < maxChars / 2) cut = maxChars;
-            out.push(rest.slice(0, cut));
-            rest = rest.slice(cut).replace(/^ /, '');
-        }
-        out.push(rest);
-        return out;
-    }
-
-    // Build a simple PDF (Helvetica 9pt, A4). Each entry starts on a new page.
-    function buildReportPdf(entries) {
-        const PAGE_W = 595, PAGE_H = 842, MARGIN = 40, FONT_SIZE = 9, LEADING = 12;
-        const MAX_LINES = 62, MAX_CHARS = 100;
-
-        const pages = [];
-        let current = null;
-        function newPage() { current = []; pages.push(current); }
-
-        entries.forEach(function (entry) {
-            newPage();
-            const text = buildReportText(entry || {});
-            text.split('\n').forEach(function (raw) {
-                pdfWrap(raw, MAX_CHARS).forEach(function (line) {
-                    if (current.length >= MAX_LINES) newPage();
-                    current.push(line);
-                });
-            });
-        });
-
-        const objects = [];
-        const kids = [];
-        for (let i = 0; i < pages.length; i++) kids.push((5 + i * 2) + ' 0 R');
-        objects.push('<< /Type /Catalog /Pages 2 0 R >>');
-        objects.push('<< /Type /Pages /Kids [ ' + kids.join(' ') + ' ] /Count ' + pages.length + ' >>');
-        objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-        objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-
-        pages.forEach(function (lines, idx) {
-            const content = ['BT', '/F1 ' + FONT_SIZE + ' Tf'];
-            content.push('1 0 0 1 ' + MARGIN + ' ' + (PAGE_H - MARGIN) + ' Tm');
-            content.push(LEADING + ' TL');
-            lines.forEach(function (line) {
-                const isHeading = /^\[.*\]$/.test(line) || line.indexOf('HackText security') === 0;
-                if (isHeading) content.push('/F2 ' + FONT_SIZE + ' Tf');
-                content.push('(' + pdfEscape(line) + ') Tj T*');
-                if (isHeading) content.push('/F1 ' + FONT_SIZE + ' Tf');
-            });
-            content.push('/F1 8 Tf');
-            content.push('1 0 0 1 ' + MARGIN + ' 24 Tm');
-            content.push('(' + pdfEscape('HackText report - page ' + (idx + 1) + ' of ' + pages.length) + ') Tj');
-            content.push('ET');
-            const stream = content.join('\n') + '\n';
-            const pageObjNum = 5 + idx * 2;
-            objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PAGE_W + ' ' + PAGE_H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (pageObjNum + 1) + ' 0 R >>');
-            objects.push('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream');
-        });
-
-        let out = '%PDF-1.4\n';
-        const offsets = [];
-        for (let n = 1; n <= objects.length; n++) {
-            offsets[n] = out.length;
-            out += n + ' 0 obj\n' + objects[n - 1] + '\nendobj\n';
-        }
-        const xrefPos = out.length;
-        out += 'xref\n0 ' + (objects.length + 1) + '\n';
-        out += '0000000000 65535 f \n';
-        for (let n = 1; n <= objects.length; n++) {
-            out += ('000000000' + offsets[n]).slice(-10) + ' 00000 n \n';
-        }
-        out += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF\n';
-        return out;
-    }
-
-    function downloadPdf(entries, filename) {
-        if (!entries || !entries.length) return false;
-        try {
-            const pdf = buildReportPdf(entries);
-            const blob = new Blob([pdf], { type: 'application/pdf' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
-            return true;
-        } catch (e) {
-            return false;
         }
     }
 
@@ -653,7 +421,7 @@
             pdfBtn.title = 'Download this report as PDF';
             pdfBtn.addEventListener('click', function (e) {
                 e.stopPropagation();
-                downloadPdf([entry], 'hacktext-report.pdf');
+                T.downloadPdf([entry], 'hacktext-report.pdf');
             });
 
             const del = el('button', 'history-delete', '✕');
@@ -700,7 +468,7 @@
             const entries = localHistoryLoad().filter(function (e) {
                 return ids.indexOf(String(e.id)) !== -1;
             });
-            downloadPdf(entries, 'hacktext-reports.pdf');
+            T.downloadPdf(entries, 'hacktext-reports.pdf');
         });
     }
 

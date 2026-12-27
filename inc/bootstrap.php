@@ -264,7 +264,11 @@ function render_foot(): void
         </p>
     </div>
 </footer>
+<script src="<?= e(asset('report-tools.js')) ?>" defer></script>
 <script src="<?= e(asset('app.js')) ?>" defer></script>
+<?php if (!empty($GLOBALS['page_script'])): ?>
+<script src="<?= e(asset((string) $GLOBALS['page_script'])) ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>
 <?php

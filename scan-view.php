@@ -37,6 +37,16 @@ function sv_sev_label(string $sev): string
     return ['high' => 'High', 'medium' => 'Medium', 'low' => 'Low', 'info' => 'Info', 'ok' => 'Pass'][$sev] ?? $sev;
 }
 
+function sv_finding_text(array $f): string
+{
+    $sev = (string) ($f['severity'] ?? 'info');
+    $lines = ['[' . sv_sev_label($sev) . '] ' . (string) ($f['title'] ?? '')];
+    if (!empty($f['detail'])) $lines[] = (string) $f['detail'];
+    if (!empty($f['caveat'])) $lines[] = 'Could be a false positive: ' . (string) $f['caveat'];
+    if (!empty($f['fix'])) $lines[] = 'Fix: ' . (string) $f['fix'];
+    return implode("\n", $lines);
+}
+
 function sv_finding(array $f): void
 {
     $sev = (string) ($f['severity'] ?? 'info');
@@ -45,6 +55,7 @@ function sv_finding(array $f): void
         <div class="f-head">
             <span class="badge sev-<?= e($sev) ?>"><?= e(sv_sev_label($sev)) ?></span>
             <span><?= e((string) ($f['title'] ?? '')) ?></span>
+            <button type="button" class="finding-copy" data-copy="<?= e(sv_finding_text($f)) ?>" title="Copy this finding" aria-label="Copy finding: <?= e((string) ($f['title'] ?? '')) ?>"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         </div>
         <?php if (!empty($f['detail'])): ?><div class="f-detail"><?= e((string) $f['detail']) ?></div><?php endif; ?>
         <?php if (!empty($f['caveat'])): ?><div class="f-caveat"><strong>Could be a false positive: </strong><?= e((string) $f['caveat']) ?></div><?php endif; ?>
@@ -86,6 +97,11 @@ render_head('Scan — ' . (string) ($target['url'] ?? 'report'));
         <?php if (!empty($target['status'])): ?> · HTTP <?= (int) $target['status'] ?><?php endif; ?>
     </p>
     <p class="hint">Findings: <?= (int) ($counts['high'] ?? 0) ?> high · <?= (int) ($counts['medium'] ?? 0) ?> medium · <?= (int) ($counts['low'] ?? 0) ?> low · <?= (int) ($counts['info'] ?? 0) ?> info</p>
+    <div class="scan-actions">
+        <button type="button" class="secondary" id="copy-button">Copy report</button>
+        <button type="button" class="secondary" id="pdf-button">Export PDF</button>
+        <button type="button" class="secondary" id="share-button" title="Share this report with a question that asks for verification">Share</button>
+    </div>
     <?php if (!empty($entry['meta']['note'])): ?>
         <p class="note"><?= e((string) $entry['meta']['note']) ?></p>
     <?php endif; ?>
@@ -131,4 +147,6 @@ render_head('Scan — ' . (string) ($target['url'] ?? 'report'));
 
     <p><a href="scans.php">All scans</a></p>
 </section>
+<script type="application/json" id="scan-report-data"><?= (string) json_encode($entry, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<?php $GLOBALS['page_script'] = 'scan-view.js'; ?>
 <?php render_foot(); ?>
