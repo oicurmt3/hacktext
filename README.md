@@ -153,6 +153,10 @@ turn on automatic receipt emails (Settings → Business → Customer emails →
 Successful payments), set a statement descriptor and public business details
 in Stripe, and publish contact details, a refund policy and terms on the site.
 
+Each Checkout Session pins its price, currency and credit count in Stripe
+metadata, so changing the price later doesn’t invalidate a session a buyer
+already opened. Older sessions without that metadata fall back to current settings.
+
 ### Buy Now (manual confirmation)
 
 Admin → Payments has a **Buy Now** setting: tick “Show the Buy Now button on the

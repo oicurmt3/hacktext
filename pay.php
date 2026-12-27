@@ -76,6 +76,7 @@ if ($sid !== '') {
         ht_activity_log('stripe.verify.error', ['visitor' => $visitorId, 'session_id' => $sid, 'message' => $error]);
     } else {
         $session = payment_lookup_session($sid);
+        $expect = stripe_checkout_expectation($session);
         $returnVisitor = (string) ($session['metadata']['visitor'] ?? ($session['client_reference_id'] ?? ''));
         ht_activity_log('stripe.verify.result', ['visitor' => $visitorId, 'session_id' => $sid, 'payment_status' => (string) ($session['payment_status'] ?? ''), 'amount_total' => (int) ($session['amount_total'] ?? 0), 'currency' => strtolower((string) ($session['currency'] ?? '')), 'visitor_match' => $returnVisitor === $visitorId, 'error' => (string) ($session['error']['message'] ?? '')]);
         if (!empty($session['error'])) {
@@ -87,13 +88,13 @@ if ($sid !== '') {
         } elseif ((string) ($session['metadata']['visitor'] ?? ($session['client_reference_id'] ?? '')) !== visitor_id()) {
             $error = 'That payment belongs to a different browser.';
             ht_activity_log('stripe.verify.visitor_mismatch', ['visitor' => $visitorId, 'session_id' => $sid]);
-        } elseif ((int) ($session['amount_total'] ?? 0) !== stripe_price_cents() || strtolower((string) ($session['currency'] ?? '')) !== stripe_currency()) {
+        } elseif ((int) ($session['amount_total'] ?? 0) !== $expect['price_cents'] || strtolower((string) ($session['currency'] ?? '')) !== $expect['currency']) {
             $error = 'That payment amount did not match.';
-            ht_activity_log('stripe.verify.amount_mismatch', ['visitor' => $visitorId, 'session_id' => $sid, 'got_cents' => (int) ($session['amount_total'] ?? 0), 'expected_cents' => stripe_price_cents(), 'got_currency' => (string) ($session['currency'] ?? ''), 'expected_currency' => stripe_currency()]);
+            ht_activity_log('stripe.verify.amount_mismatch', ['visitor' => $visitorId, 'session_id' => $sid, 'got_cents' => (int) ($session['amount_total'] ?? 0), 'expected_cents' => $expect['price_cents'], 'got_currency' => (string) ($session['currency'] ?? ''), 'expected_currency' => $expect['currency']]);
         } else {
-            $added = visitor_credit_session($sid);
-            $message = $added ? ('Thanks! ' . stripe_credits() . ' scans have been added.') : 'This payment was already credited.';
-            ht_activity_log('credits.granted', ['visitor' => $visitorId, 'session_id' => $sid, 'added' => $added, 'credits' => stripe_credits()]);
+            $added = visitor_credit_session($sid, $expect['credits']);
+            $message = $added ? ('Thanks! ' . $expect['credits'] . ' scans have been added.') : 'This payment was already credited.';
+            ht_activity_log('credits.granted', ['visitor' => $visitorId, 'session_id' => $sid, 'added' => $added, 'credits' => $expect['credits']]);
         }
     }
 }
@@ -104,14 +105,16 @@ if ($sid === '' && ($_GET['check'] ?? '') === '1' && !$testMode && stripe_config
     ht_activity_log('check_pending.list', ['visitor' => $visitorId, 'count' => count((array) $pending)]);
     foreach ((array) $pending as $psid) {
         $ps = payment_lookup_session((string) $psid);
+        $expect = stripe_checkout_expectation($ps);
         ht_activity_log('check_pending.lookup', ['visitor' => $visitorId, 'session_id' => (string) $psid, 'payment_status' => (string) ($ps['payment_status'] ?? ''), 'amount_total' => (int) ($ps['amount_total'] ?? 0), 'visitor_match' => ((string) ($ps['metadata']['visitor'] ?? '') === visitor_id()), 'error' => (string) ($ps['error']['message'] ?? '')]);
         if ((string) ($ps['payment_status'] ?? '') === 'paid'
             && (string) ($ps['metadata']['visitor'] ?? '') === visitor_id()
-            && (int) ($ps['amount_total'] ?? 0) === stripe_price_cents()
+            && (int) ($ps['amount_total'] ?? 0) === $expect['price_cents']
+            && strtolower((string) ($ps['currency'] ?? '')) === $expect['currency']
         ) {
-            if (visitor_credit_session((string) $psid)) {
-                $message = 'Thanks! ' . stripe_credits() . ' scans have been added.';
-                ht_activity_log('credits.granted', ['visitor' => $visitorId, 'session_id' => (string) $psid, 'added' => true, 'credits' => stripe_credits(), 'source' => 'check_pending']);
+            if (visitor_credit_session((string) $psid, $expect['credits'])) {
+                $message = 'Thanks! ' . $expect['credits'] . ' scans have been added.';
+                ht_activity_log('credits.granted', ['visitor' => $visitorId, 'session_id' => (string) $psid, 'added' => true, 'credits' => $expect['credits'], 'source' => 'check_pending']);
             }
         }
     }

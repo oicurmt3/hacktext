@@ -235,13 +235,13 @@ function visitor_refund_go(): void
 }
 
 /** Add credits for a paid Stripe Checkout session (once only). */
-function visitor_credit_session(string $sessionId): bool
+function visitor_credit_session(string $sessionId, ?int $credits = null): bool
 {
-    return visitor_credit_session_for(visitor_id(), $sessionId);
+    return visitor_credit_session_for(visitor_id(), $sessionId, $credits);
 }
 
 /** Add credits for a paid Stripe Checkout session to a specific visitor (once only). */
-function visitor_credit_session_for(string $visitorId, string $sessionId): bool
+function visitor_credit_session_for(string $visitorId, string $sessionId, ?int $credits = null): bool
 {
     $sessionId = trim($sessionId);
     if ($sessionId === '' || !preg_match('~^[a-f0-9]{32}$~', $visitorId)) {
@@ -268,7 +268,8 @@ function visitor_credit_session_for(string $visitorId, string $sessionId): bool
         fclose($fp);
         return false;
     }
-    $rec['credits'] = (int) ($rec['credits'] ?? 0) + stripe_credits();
+    $grant = ($credits !== null && $credits > 0) ? $credits : stripe_credits();
+    $rec['credits'] = (int) ($rec['credits'] ?? 0) + $grant;
     $done[] = $sessionId;
     $rec['paid_sessions'] = array_slice($done, -50);
     $pending = is_array($rec['pending_sessions'] ?? null) ? $rec['pending_sessions'] : [];

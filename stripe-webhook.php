@@ -64,12 +64,13 @@ if ((string) ($session['payment_status'] ?? '') !== 'paid') {
 $visitor = (string) ($session['metadata']['visitor'] ?? ($session['client_reference_id'] ?? ''));
 $amount = (int) ($session['amount_total'] ?? 0);
 $currency = strtolower((string) ($session['currency'] ?? ''));
+$expect = stripe_checkout_expectation($session);
 
-if (!preg_match('~^[a-f0-9]{32}$~', $visitor) || $amount !== stripe_price_cents() || $currency !== stripe_currency()) {
-    ht_activity_log('stripe.webhook.mismatch', ['session_id' => $sessionId, 'event_id' => $eventId, 'visitor' => $visitor, 'amount_total' => $amount, 'currency' => $currency, 'expected_cents' => stripe_price_cents(), 'expected_currency' => stripe_currency()]);
+if (!preg_match('~^[a-f0-9]{32}$~', $visitor) || $amount !== $expect['price_cents'] || $currency !== $expect['currency']) {
+    ht_activity_log('stripe.webhook.mismatch', ['session_id' => $sessionId, 'event_id' => $eventId, 'visitor' => $visitor, 'amount_total' => $amount, 'currency' => $currency, 'expected_cents' => $expect['price_cents'], 'expected_currency' => $expect['currency']]);
     stripe_webhook_reply(200, ['ok' => true, 'ignored' => 'mismatch']);
 }
 
-$added = visitor_credit_session_for($visitor, $sessionId);
-ht_activity_log('credits.granted', ['visitor' => $visitor, 'session_id' => $sessionId, 'added' => $added, 'credits' => stripe_credits(), 'source' => 'webhook', 'event_id' => $eventId]);
+$added = visitor_credit_session_for($visitor, $sessionId, $expect['credits']);
+ht_activity_log('credits.granted', ['visitor' => $visitor, 'session_id' => $sessionId, 'added' => $added, 'credits' => $expect['credits'], 'source' => 'webhook', 'event_id' => $eventId]);
 stripe_webhook_reply(200, ['ok' => true, 'credited' => $added]);

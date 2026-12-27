@@ -39,6 +39,7 @@ function testpay_create(string $visitor): array
         'visitor' => $visitor,
         'amount' => stripe_price_cents(),
         'currency' => stripe_currency(),
+        'credits' => stripe_credits(),
         'status' => 'open',
         'ts' => time(),
     ];
@@ -73,7 +74,7 @@ function testpay_session_view(array $rec): array
     return [
         'id' => 'test',
         'payment_status' => ($rec['status'] ?? '') === 'paid' ? 'paid' : 'unpaid',
-        'metadata' => ['visitor' => (string) ($rec['visitor'] ?? '')],
+        'metadata' => ['visitor' => (string) ($rec['visitor'] ?? ''), 'price_cents' => (string) ($rec['amount'] ?? ''), 'currency' => (string) ($rec['currency'] ?? ''), 'credits' => (string) ($rec['credits'] ?? '')],
         'client_reference_id' => (string) ($rec['visitor'] ?? ''),
         'amount_total' => (int) ($rec['amount'] ?? 0),
         'currency' => (string) ($rec['currency'] ?? ''),

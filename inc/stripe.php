@@ -142,20 +142,23 @@ function stripe_api(string $method, string $path, array $params = []): array
 function stripe_create_checkout(string $visitor): array
 {
     $base = ht_base_url();
-    ht_activity_log('stripe_create_checkout.call', ['visitor' => $visitor, 'amount_cents' => stripe_price_cents(), 'currency' => stripe_currency(), 'credits' => stripe_credits()]);
+    $priceCents = stripe_price_cents();
+    $currency = stripe_currency();
+    $credits = stripe_credits();
+    ht_activity_log('stripe_create_checkout.call', ['visitor' => $visitor, 'amount_cents' => $priceCents, 'currency' => $currency, 'credits' => $credits]);
     $result = stripe_api('POST', 'checkout/sessions', [
         'mode' => 'payment',
         'success_url' => $base . '/pay.php?session_id={CHECKOUT_SESSION_ID}',
         'cancel_url' => $base . '/index.php',
         'client_reference_id' => $visitor,
-        'metadata' => ['visitor' => $visitor],
+        'metadata' => ['visitor' => $visitor, 'price_cents' => (string) $priceCents, 'currency' => $currency, 'credits' => (string) $credits],
         'line_items' => [
             [
                 'quantity' => 1,
                 'price_data' => [
-                    'currency' => stripe_currency(),
-                    'unit_amount' => stripe_price_cents(),
-                    'product_data' => ['name' => 'HackText — ' . stripe_credits() . ' scans'],
+                    'currency' => $currency,
+                    'unit_amount' => $priceCents,
+                    'product_data' => ['name' => 'HackText — ' . $credits . ' scans'],
                 ],
             ],
         ],
@@ -170,4 +173,31 @@ function stripe_get_checkout(string $sessionId): array
     $result = stripe_api('GET', 'checkout/sessions/' . rawurlencode($sessionId));
     ht_activity_log('stripe_get_checkout.result', ['session_id' => $sessionId, 'ok' => empty($result['error']), 'status' => (string) ($result['status'] ?? ''), 'payment_status' => (string) ($result['payment_status'] ?? ''), 'amount_total' => (int) ($result['amount_total'] ?? 0), 'currency' => (string) ($result['currency'] ?? ''), 'error' => (string) ($result['error']['message'] ?? '')]);
     return $result;
+}
+
+/**
+ * What was bought with this Checkout Session? New sessions pin price, currency
+ * and credits in metadata; older sessions fall back to current settings.
+ */
+function stripe_checkout_expectation(array $session): array
+{
+    $settings = stripe_settings();
+    $meta = is_array($session['metadata'] ?? null) ? $session['metadata'] : [];
+
+    $price = (int) $settings['price_cents'];
+    if (isset($meta['price_cents']) && preg_match('~^\d+$~', (string) $meta['price_cents']) && (int) $meta['price_cents'] > 0) {
+        $price = (int) $meta['price_cents'];
+    }
+
+    $credits = (int) $settings['credits'];
+    if (isset($meta['credits']) && preg_match('~^\d+$~', (string) $meta['credits']) && (int) $meta['credits'] > 0) {
+        $credits = (int) $meta['credits'];
+    }
+
+    $currency = strtolower((string) $settings['currency']);
+    if (isset($meta['currency']) && preg_match('~^[a-z]{3}$~i', (string) $meta['currency'])) {
+        $currency = strtolower((string) $meta['currency']);
+    }
+
+    return ['price_cents' => $price, 'currency' => $currency, 'credits' => $credits];
 }
