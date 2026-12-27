@@ -199,8 +199,9 @@ render_head('Payment settings');
 
     <h2>PayPal (manual confirmation)</h2>
     <p class="hint">No API keys or Stripe account needed. Put your PayPal.Me link here;
-        buyers pay through PayPal and include their reference code. When you see the money in
-        your PayPal account, approve the claim below and the scans are added.</p>
+        clicking the PayPal button on the Buy page records a pending claim and sends the buyer
+        straight to PayPal. When you see the money in your PayPal account, approve the claim
+        below and the scans are added.</p>
 
     <form method="post" action="payments.php" class="scan-form">
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
@@ -252,7 +253,8 @@ render_head('Payment settings');
             <?php endforeach; ?>
             </tbody>
         </table>
-        <p class="hint">Approve only after you have checked the payment arrived in your PayPal account.</p>
+        <p class="hint">Claims are recorded when a buyer clicks the PayPal button. Approve only after
+            you have checked the payment arrived in your PayPal account.</p>
     <?php endif; ?>
 
     <p><a href="admin.php">Back to admin</a></p>

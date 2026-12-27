@@ -4,9 +4,10 @@ declare(strict_types=1);
 /**
  * Manual PayPal option.
  *
- * The owner puts a PayPal.Me link in Admin → Payments. A visitor pays there with
- * a reference code, clicks "I've sent the payment", and the owner approves the
- * claim in admin — the visitor gets the configured scans.
+ * The owner puts a PayPal.Me link in Admin → Payments. Clicking the PayPal
+ * button on the Buy page records a pending claim and sends the visitor to
+ * PayPal; the owner then approves the claim in admin and the visitor gets the
+ * configured scans.
  */
 
 function paypal_settings(): array
@@ -53,7 +54,7 @@ function manual_payments_save(array $data): void
     @file_put_contents($file, (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
 }
 
-/** A short, stable reference the visitor can put in the PayPal note. */
+/** A short, stable internal reference for the admin list. */
 function paypal_reference(string $visitor): string
 {
     return 'HT-' . strtoupper(substr(hash('sha256', $visitor . '|hacktext-paypal'), 0, 8));

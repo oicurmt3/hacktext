@@ -140,11 +140,12 @@ no money is charged. Save a real key with the toggle off to switch to live Check
 ### PayPal (manual confirmation)
 
 Admin → Payments also has a PayPal option: enter a PayPal.Me link and tick
-“Offer PayPal on the Buy page”. Buyers pay through PayPal using the reference
-code shown on the Buy page, then click “I’ve sent the payment”. The claim waits
-in **Pending PayPal payments** in admin — after checking the money arrived in
-PayPal, click **Approve — add scans** and the configured number of scans is
-added to that visitor. No PayPal API keys are needed.
+“Offer PayPal on the Buy page”. The Buy page shows one **Pay with PayPal**
+button: clicking it records a pending claim and sends the buyer straight to
+PayPal. The claim waits in **Pending PayPal payments** in admin — after
+checking the money arrived in PayPal, click **Approve — add scans** and the
+configured number of scans is added to that visitor. No PayPal API keys are
+needed.
 
 ## Configuration
 

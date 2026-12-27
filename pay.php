@@ -38,20 +38,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
     }
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'paypal_claim') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) === 'paypal_start') {
     if (!csrf_verify(post_string('csrf', 128))) {
         $error = 'Your session expired. Refresh the page and try again.';
     } elseif (!$paypalReady) {
         $error = 'PayPal is not available right now.';
     } else {
         paypal_claim_create(visitor_id());
-        header('Location: pay.php?paypal=claim', true, 303);
+        header('Location: ' . $paypal['link'], true, 303);
         exit;
     }
-}
-
-if ((string) ($_GET['paypal'] ?? '') === 'claim') {
-    $message = 'Payment claim recorded — the site owner will check it and add your scans.';
 }
 
 if (($_GET['cancel'] ?? '') === '1') {
@@ -138,18 +134,14 @@ render_head('Buy more scans');
 
     <?php if ($paypalReady): ?>
         <h2>Pay with PayPal</h2>
-        <p>Send <strong><?= e(stripe_price_label()) ?></strong> through PayPal using the button below.
-            In the PayPal note, include the reference <code><?= e(paypal_reference(visitor_id())) ?></code>.
-            Then come back and click “I’ve sent the payment”.</p>
-        <p><a class="paypal-button" href="<?= e($paypal['link']) ?>" target="_blank" rel="noopener noreferrer">Open PayPal to pay <?= e(stripe_price_label()) ?></a></p>
         <?php if ($myClaim !== null): ?>
-            <p class="notice" role="status">Your payment claim is waiting for the site owner to confirm it.
-                Reference: <code><?= e((string) ($myClaim['ref'] ?? '')) ?></code>.
-                You will get <?= (int) ($myClaim['credits'] ?? 0) ?> scans once it is approved.</p>
+            <p class="notice" role="status">Your PayPal payment is waiting for confirmation —
+                once the site owner confirms it, you’ll get <?= (int) ($myClaim['credits'] ?? 0) ?> scans.</p>
+            <p><a class="paypal-button" href="<?= e($paypal['link']) ?>" target="_blank" rel="noopener noreferrer">Pay with PayPal again</a></p>
         <?php else: ?>
             <form method="post" action="pay.php">
                 <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                <button type="submit" name="action" value="paypal_claim" class="secondary">I’ve sent the payment</button>
+                <button type="submit" name="action" value="paypal_start" class="paypal-button">Pay <?= e(stripe_price_label()) ?> with PayPal</button>
             </form>
         <?php endif; ?>
     <?php endif; ?>
