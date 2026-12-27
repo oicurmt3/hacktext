@@ -146,7 +146,8 @@
         btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 3v12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
         btn.addEventListener('click', async function (e) {
             e.stopPropagation();
-            const result = await T.shareText('HackText finding — ' + f.title, T.findingShareText(f));
+            const url = (lastData && lastData.target && lastData.target.url) ? lastData.target.url : '';
+            const result = await T.shareText('HackText finding — ' + f.title, T.findingShareText(f, url));
             if (result === 'shared' || result === 'cancelled') return;
             btn.textContent = result === 'copied' ? '✓' : '✗';
             setTimeout(function () {

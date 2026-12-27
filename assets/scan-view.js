@@ -73,7 +73,8 @@
 
         const shareBtn = e.target.closest('.finding-share');
         if (shareBtn) {
-            const text = T.FINDING_SHARE_QUESTION + '\n\n' + (shareBtn.dataset.copy || '');
+            const url = (data.target && data.target.url) ? data.target.url : '';
+            const text = T.findingSharePrefix(url) + '\n\n' + (shareBtn.dataset.copy || '');
             const result = await T.shareText('HackText finding', text);
             if (result === 'shared' || result === 'cancelled') return;
             const original = shareBtn.innerHTML;

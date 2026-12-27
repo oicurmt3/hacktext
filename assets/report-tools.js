@@ -108,8 +108,14 @@
 
     const FINDING_SHARE_QUESTION = 'Can you verify and evaluate this HackText finding and its suggested fix — is it accurate or could it be a false positive (the scanner can only see what a site sends a browser)? Then give your own finding and fix if needed.';
 
-    function findingShareText(f) {
-        return FINDING_SHARE_QUESTION + '\n\n' + findingCopyText(f);
+    function findingSharePrefix(url) {
+        var prefix = FINDING_SHARE_QUESTION;
+        if (url) prefix += '\nURL: ' + url;
+        return prefix;
+    }
+
+    function findingShareText(f, url) {
+        return findingSharePrefix(url) + '\n\n' + findingCopyText(f);
     }
 
     async function copyText(text) {
@@ -265,6 +271,7 @@
         buildRecommendations: buildRecommendations,
         buildReportText: buildReportText,
         findingCopyText: findingCopyText,
+        findingSharePrefix: findingSharePrefix,
         findingShareText: findingShareText,
         copyText: copyText,
         shareText: shareText,
