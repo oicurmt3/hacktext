@@ -56,13 +56,13 @@ locally in `assets/vendor/`, so no CDN request): a score doughnut showing where
 points were lost by severity, a radar chart of points lost per findings group,
 and site-quality bars by area. With two or more scans in this browser's history
 a score-history line chart appears too. The admin scan view shows the same charts.
-A **View in 3D** button lazy-loads a Three.js "decagonal prism" (bundled in
-`assets/vendor/three/`): a glowing 3D 10-sided prism (one rectangular side face
-per findings group; adapts if a scan has fewer groups) with a glowing ball on
-every side — ball size and height show points lost, and colour runs green →
-amber → red with the points lost (the score weight) — plus a score gem inside,
-a starfield, and a name/points label per ball. Drag to orbit, scroll or pinch
-to zoom, hover for details. Nothing 3D is loaded until the button is clicked.
+A **View in 3D** button lazy-loads a Three.js "pentagonal bipyramid" (bundled in
+`assets/vendor/three/`): two five-sided pyramids sharing a pentagonal equator —
+10 triangular faces, one per findings group (adapts if a scan has fewer groups)
+— with a glowing ball on every face. Ball size shows points lost and colour runs
+green → amber → red with the points lost (the score weight); inside there is a
+score gem, plus a starfield and a name/points label per ball. Drag to orbit,
+scroll or pinch to zoom, hover for details. Nothing 3D is loaded until clicked.
 
 ## Site quality
 

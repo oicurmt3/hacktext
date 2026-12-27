@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/three/OrbitControls.js';
 
 /**
- * Decagonal prism score lantern — an interactive 3D overview for a HackText report.
- * A real 3D decagonal prism (10 rectangular side faces + top/bottom decagons)
- * carries one glowing ball on every side. Ball size and height show that
- * group's points lost (its score weight); colour runs green → amber → red with
- * the same weight. Drag to orbit, scroll/pinch to zoom, hover for details.
+ * Pentagonal bipyramid score lantern — an interactive 3D overview for a HackText report.
+ * A pentagonal bipyramid (two five-sided pyramids sharing a pentagonal equator,
+ * 10 triangular faces) carries one glowing ball on every face. Ball size shows
+ * that group's points lost (its score weight); colour runs green → amber → red
+ * with the same weight. Drag to orbit, scroll/pinch to zoom, hover for details.
  */
 
 const WEIGHT = { high: 15, medium: 8, low: 3, info: 1 };
@@ -115,7 +115,7 @@ export function create3D(container, data, opts) {
     const canvas = renderer.domElement;
     canvas.className = 'chart3d-canvas';
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Interactive 3D decagonal prism: points lost by findings category — '
+    canvas.setAttribute('aria-label', 'Interactive 3D pentagonal bipyramid: points lost by findings category — '
         + data.groups.map(function (g) { return (g.title || '') + ' ' + pointsOf(g); }).join(', '));
     container.append(canvas);
 
@@ -144,7 +144,8 @@ export function create3D(container, data, opts) {
     const starCount = 650;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-        const r = 16 + Math.random() * 30;
+        // keep stars well beyond the camera orbit so none becomes a giant point sprite
+        const r = 28 + Math.random() * 24;
         const th = Math.random() * Math.PI * 2;
         const ph = Math.acos(2 * Math.random() - 1);
         starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
@@ -161,42 +162,52 @@ export function create3D(container, data, opts) {
 
     const glow = glowTexture();
 
-    /* -------------------- the decagonal prism -------------------- */
+    /* -------------------- the pentagonal bipyramid -------------------- */
     const rows = data.groups.map(function (g) {
         return { title: String(g.title || ''), lost: pointsOf(g) };
     });
     const maxLost = Math.max.apply(null, rows.map(function (r) { return r.lost; }).concat([1]));
-    const n = Math.max(rows.length, 3);
+    // 10 groups → 5 equator sides → a pentagonal bipyramid with 10 triangular faces.
+    const k = Math.max(3, Math.ceil(rows.length / 2));
 
-    const R = 4.15;
-    const H = 4.0;
-    const CENTER_Y = 3.2;
-    const TOP_Y = CENTER_Y + H / 2;
-    const BOTTOM_Y = CENTER_Y - H / 2;
+    const R = 4.3;
+    const H = 3.7;
+    const CENTER_Y = 3.0;
+    const TOP_Y = CENTER_Y + H;
+    const BOTTOM_Y = CENTER_Y - H;
 
     const prism = new THREE.Group();
     scene.add(prism);
 
-    /* faces: CylinderGeometry with n radial segments is a regular n-gonal prism.
-       Its vertices are (R·sin θ, y, R·cos θ) — the same coordinates we use below. */
-    const prismGeo = new THREE.CylinderGeometry(R, R, H, n, 1, false);
+    const equator = [];
+    for (let i = 0; i < k; i++) {
+        const a = (i / k) * Math.PI * 2;
+        equator.push(new THREE.Vector3(R * Math.sin(a), CENTER_Y, R * Math.cos(a)));
+    }
+    const topApex = new THREE.Vector3(0, TOP_Y, 0);
+    const bottomApex = new THREE.Vector3(0, BOTTOM_Y, 0);
+
+    /* the 2k glass triangular faces of the bipyramid */
+    const facePos = [];
+    function addTri(a, b, c) {
+        facePos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    }
+    for (let i = 0; i < k; i++) {
+        const a = equator[i];
+        const b = equator[(i + 1) % k];
+        addTri(a, b, topApex);
+        addTri(a, b, bottomApex);
+    }
+    const bipyGeo = new THREE.BufferGeometry();
+    bipyGeo.setAttribute('position', new THREE.Float32BufferAttribute(facePos, 3));
+    bipyGeo.computeVertexNormals();
     const faceMat = new THREE.MeshBasicMaterial({
         color: NEON.brand, transparent: true, opacity: 0.055,
         side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
     });
-    const faceMesh = new THREE.Mesh(prismGeo, faceMat);
-    faceMesh.position.y = CENTER_Y;
-    prism.add(faceMesh);
+    prism.add(new THREE.Mesh(bipyGeo, faceMat));
 
-    const vertsTop = [];
-    const vertsBottom = [];
-    for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        vertsTop.push(new THREE.Vector3(R * Math.sin(a), TOP_Y, R * Math.cos(a)));
-        vertsBottom.push(new THREE.Vector3(R * Math.sin(a), BOTTOM_Y, R * Math.cos(a)));
-    }
-
-    /* glowing prism edges (tubes) + vertex studs */
+    /* glowing bipyramid edges (tubes) + vertex studs */
     const edgeMat = new THREE.MeshBasicMaterial({ color: NEON.brand, transparent: true, opacity: 0.72 });
     const sideMat = new THREE.MeshBasicMaterial({ color: NEON.brand, transparent: true, opacity: 0.32 });
     function tube(a, b, radius, mat) {
@@ -206,36 +217,42 @@ export function create3D(container, data, opts) {
         mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
         prism.add(mesh);
     }
-    for (let i = 0; i < n; i++) {
-        tube(vertsTop[i], vertsTop[(i + 1) % n], 0.04, edgeMat);
-        tube(vertsBottom[i], vertsBottom[(i + 1) % n], 0.04, edgeMat);
-        tube(vertsTop[i], vertsBottom[i], 0.03, sideMat);
+    for (let i = 0; i < k; i++) {
+        tube(equator[i], equator[(i + 1) % k], 0.04, edgeMat);
+        tube(equator[i], topApex, 0.04, edgeMat);
+        tube(equator[i], bottomApex, 0.035, sideMat);
     }
     const studGeo = new THREE.OctahedronGeometry(0.11);
     const studMat = new THREE.MeshStandardMaterial({ color: NEON.brand, emissive: NEON.brand, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.4 });
-    vertsTop.concat(vertsBottom).forEach(function (v) {
+    equator.concat([topApex, bottomApex]).forEach(function (v) {
         const stud = new THREE.Mesh(studGeo, studMat);
         stud.position.copy(v);
         prism.add(stud);
     });
 
-    /* -------------------- balls on each side (colour = score weight) -------------------- */
-    const apothem = R * Math.cos(Math.PI / n);
+    /* -------------------- balls on every face (colour = score weight) -------------------- */
     const balls = [];
     const haloSprites = [];
     const beams = [];
     const ballBaseYs = [];
     const labelSprites = [];
+    const shapeCentre = new THREE.Vector3(0, CENTER_Y, 0);
 
     rows.forEach(function (row, i) {
-        const midAngle = (i + 0.5) * Math.PI * 2 / n;
-        const nx = Math.sin(midAngle);
-        const nz = Math.cos(midAngle);
+        const upper = i < k;
+        const fi = upper ? i : i - k;
+        const a = equator[fi];
+        const b = equator[(fi + 1) % k];
+        const apex = upper ? topApex : bottomApex;
+        const centroid = new THREE.Vector3().add(a).add(b).add(apex).multiplyScalar(1 / 3);
+        const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(apex, a)).normalize();
+        if (normal.dot(centroid.clone().sub(shapeCentre)) < 0) normal.negate();
+
         const t = Math.min(1, row.lost / maxLost);
         const hue = weightHue(t) / 360;
         const color = new THREE.Color().setHSL(hue, 0.82, 0.58);
-        const rad = 0.26 + t * 0.3;
-        const baseY = BOTTOM_Y + 0.45 + t * (H - 0.9);
+        const rad = 0.25 + t * 0.3;
+        const ballPos = centroid.clone().add(normal.clone().multiplyScalar(0.55));
 
         const ball = new THREE.Mesh(
             new THREE.SphereGeometry(rad, 24, 18),
@@ -244,24 +261,23 @@ export function create3D(container, data, opts) {
                 roughness: 0.25, metalness: 0.35,
             })
         );
-        ball.position.set(nx * (apothem + 0.5), baseY, nz * (apothem + 0.5));
+        ball.position.copy(ballPos);
         ball.userData = { title: row.title, lost: row.lost };
         prism.add(ball);
         balls.push(ball);
-        ballBaseYs.push(baseY);
+        ballBaseYs.push(ballPos.y);
 
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({
             map: glow, color: color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         }));
-        halo.position.copy(ball.position);
+        halo.position.copy(ballPos);
         halo.scale.set(rad * 5.6, rad * 5.6, 1);
         prism.add(halo);
         haloSprites.push(halo);
 
         /* short beam from the face out to the ball */
-        const facePoint = new THREE.Vector3(nx * apothem, baseY, nz * apothem);
         const beam = new THREE.Line(
-            new THREE.BufferGeometry().setFromPoints([facePoint, ball.position.clone()]),
+            new THREE.BufferGeometry().setFromPoints([centroid.clone(), ballPos.clone()]),
             new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })
         );
         prism.add(beam);
@@ -269,12 +285,10 @@ export function create3D(container, data, opts) {
 
         /* name · points label above the ball */
         const label = textSprite((SHORT[row.title] || row.title) + ' · ' + row.lost, '#d9f4ff', 0.32, family);
-        const lx = nx * (apothem + 0.5);
-        const lz = nz * (apothem + 0.5);
         const labelOffset = rad + 0.42;
-        label.position.set(lx, baseY + labelOffset, lz);
+        label.position.set(ballPos.x, ballPos.y + labelOffset, ballPos.z);
         prism.add(label);
-        labelSprites.push({ sprite: label, x: lx, z: lz, offset: labelOffset });
+        labelSprites.push({ sprite: label, x: ballPos.x, z: ballPos.z, offset: labelOffset });
     });
 
     /* -------------------- score gem inside the prism -------------------- */
