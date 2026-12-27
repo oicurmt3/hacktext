@@ -39,8 +39,10 @@ most places - the UI makes you confirm you have permission before every scan.
 ## Copy report & history
 
 Every scan shows a **Copy report** button that puts a plain-text version of the
-full report (findings + AI analysis) on your clipboard. Past scans are listed
-under **Scan history** - click one to reopen its report, or clear the log.
+full report (findings + AI analysis) on your clipboard, and **Export PDF** to
+download it as a PDF. Tick history entries and use **Export selected (PDF)** to
+get several reports in one file (each starts on a new page). Past scans are
+listed under **Scan history** - click one to reopen its report, or clear the log.
 History is stored **only in this browser** (localStorage). The server keeps an
 admin-only archive of all scans in `data/history.json` (blocked by
 `data/.htaccess` and git-ignored) for review and rule-learning (`insights.php`).

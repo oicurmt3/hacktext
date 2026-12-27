@@ -192,7 +192,7 @@ button.primary:disabled { opacity: 0.6; cursor: wait; }
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 18px 20px; margin: 24px 0 16px;
 }
-.scorebar .secondary { margin-left: auto; }
+.score-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .grade {
     width: 74px; height: 74px; border-radius: 50%; flex: 0 0 auto;
     display: grid; place-items: center; font-size: 2rem; font-weight: 800;
@@ -281,7 +281,9 @@ button.secondary {
 button.secondary:hover { background: var(--border); }
 
 .history { margin-top: 8px; }
-.history-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.history-toolbar { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-bottom: 12px; flex-wrap: wrap; }
+.history-selectall { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; font-size: 13px; }
+.history-check { flex: 0 0 auto; align-self: center; inline-size: 1.1rem; block-size: 1.1rem; }
 .history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .history-item { display: flex; align-items: stretch; gap: 8px; }
 .history-entry {
@@ -302,6 +304,12 @@ button.secondary:hover { background: var(--border); }
     border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
 }
 .history-delete:hover { color: var(--high); border-color: var(--high); }
+.history-pdf {
+    flex: 0 0 auto; align-self: stretch; cursor: pointer; padding: 0 10px;
+    background: var(--surface-2); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px;
+}
+.history-pdf:hover { color: var(--brand); border-color: var(--brand); }
 
 .grade-mini {
     display: inline-block; min-width: 1.7em; text-align: center;

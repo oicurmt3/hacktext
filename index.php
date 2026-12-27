@@ -103,6 +103,8 @@ render_head('Scanner');
     <h2 id="history-title">Scan history</h2>
     <p class="hint">Saved only in this browser (localStorage) — not on the server.</p>
     <div class="history-toolbar">
+        <label class="history-selectall"><input type="checkbox" id="history-select-all"> Select all</label>
+        <button id="history-export-selected" type="button" class="secondary">Export selected (PDF)</button>
         <button id="history-clear" type="button" class="secondary">Clear history</button>
     </div>
     <ul id="history-list" class="history-list"></ul>
