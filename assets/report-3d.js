@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/three/OrbitControls.js';
 
 /**
- * "Decagon score halo" — an interactive 3D overview for a HackText report.
- * A glowing n-gon (a decagon for the normal 10-group scan) floats in space.
- * On every side sits a glowing ball whose size/height shows the points lost by
- * that findings group and whose colour shows its worst severity. Drag to orbit,
- * scroll/pinch to zoom, hover for details.
+ * Decagonal prism score lantern — an interactive 3D overview for a HackText report.
+ * A real 3D decagonal prism (10 rectangular side faces + top/bottom decagons)
+ * carries one glowing ball on every side. Ball size and height show that
+ * group's points lost (its score weight); colour runs green → amber → red with
+ * the same weight. Drag to orbit, scroll/pinch to zoom, hover for details.
  */
 
 const WEIGHT = { high: 15, medium: 8, low: 3, info: 1 };
@@ -25,12 +25,9 @@ const SHORT = {
 };
 
 const NEON = {
-    high: 0xff5d6c,
-    medium: 0xffc857,
-    low: 0x4fb6ff,
-    info: 0x9aa7b8,
-    ok: 0x4ade80,
     brand: 0x2dd4bf,
+    ok: 0x4ade80,
+    high: 0xff5d6c,
 };
 
 function textSprite(text, color, height, family) {
@@ -79,16 +76,15 @@ function glowTexture() {
 
 function pointsOf(group) {
     let lost = 0;
-    let worst = null;
-    const rank = { info: 0, low: 1, medium: 2, high: 3 };
     (group.findings || []).forEach(function (f) {
-        const w = WEIGHT[f.severity] || 0;
-        lost += w;
-        if (w > 0 && (worst === null || (rank[f.severity] || 0) > (rank[worst] || 0))) {
-            worst = f.severity;
-        }
+        lost += WEIGHT[f.severity] || 0;
     });
-    return { lost: lost, worst: worst };
+    return lost;
+}
+
+/** Green (no weight) → yellow → red (heaviest weight). */
+function weightHue(t) {
+    return 140 - 140 * Math.min(1, Math.max(0, t));
 }
 
 export function create3D(container, data, opts) {
@@ -119,8 +115,8 @@ export function create3D(container, data, opts) {
     const canvas = renderer.domElement;
     canvas.className = 'chart3d-canvas';
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Interactive 3D decagon score ring: points lost by findings category — '
-        + data.groups.map(function (g) { return (g.title || '') + ' ' + pointsOf(g).lost; }).join(', '));
+    canvas.setAttribute('aria-label', 'Interactive 3D decagonal prism: points lost by findings category — '
+        + data.groups.map(function (g) { return (g.title || '') + ' ' + pointsOf(g); }).join(', '));
     container.append(canvas);
 
     const tooltip = document.createElement('div');
@@ -130,14 +126,14 @@ export function create3D(container, data, opts) {
 
     const hint = document.createElement('p');
     hint.className = 'hint chart3d-hint';
-    hint.textContent = 'Drag to rotate · scroll or pinch to zoom';
+    hint.textContent = 'Drag to rotate · scroll or pinch to zoom · ball colour = points lost (green → red)';
     container.append(hint);
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x040a12, 0.022);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 300);
-    camera.position.set(0, 7.6, 15.6);
+    camera.position.set(0, 8.0, 16.0);
 
     scene.add(new THREE.HemisphereLight(0x88ccff, 0x06121a, 2.0));
     const dir = new THREE.DirectionalLight(0xffffff, 2.3);
@@ -165,55 +161,66 @@ export function create3D(container, data, opts) {
 
     const glow = glowTexture();
 
-    /* -------------------- the decagon ring -------------------- */
+    /* -------------------- the decagonal prism -------------------- */
     const rows = data.groups.map(function (g) {
-        const info = pointsOf(g);
-        return { title: String(g.title || ''), lost: info.lost, worst: info.worst };
+        return { title: String(g.title || ''), lost: pointsOf(g) };
     });
-    const maxLost = Math.max.apply(null, rows.map(function (r) { return r.lost; }).concat([15]));
-
-    const R = 5.6;
-    const RING_Y = 1.7;
+    const maxLost = Math.max.apply(null, rows.map(function (r) { return r.lost; }).concat([1]));
     const n = Math.max(rows.length, 3);
 
-    const ringGroup = new THREE.Group();
-    scene.add(ringGroup);
+    const R = 4.15;
+    const H = 4.0;
+    const CENTER_Y = 3.2;
+    const TOP_Y = CENTER_Y + H / 2;
+    const BOTTOM_Y = CENTER_Y - H / 2;
 
-    const verts = [];
+    const prism = new THREE.Group();
+    scene.add(prism);
+
+    /* faces: CylinderGeometry with n radial segments is a regular n-gonal prism.
+       Its vertices are (R·sin θ, y, R·cos θ) — the same coordinates we use below. */
+    const prismGeo = new THREE.CylinderGeometry(R, R, H, n, 1, false);
+    const faceMat = new THREE.MeshBasicMaterial({
+        color: NEON.brand, transparent: true, opacity: 0.055,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const faceMesh = new THREE.Mesh(prismGeo, faceMat);
+    faceMesh.position.y = CENTER_Y;
+    prism.add(faceMesh);
+
+    const vertsTop = [];
+    const vertsBottom = [];
     for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        verts.push(new THREE.Vector3(Math.cos(a) * R, RING_Y, Math.sin(a) * R));
+        vertsTop.push(new THREE.Vector3(R * Math.sin(a), TOP_Y, R * Math.cos(a)));
+        vertsBottom.push(new THREE.Vector3(R * Math.sin(a), BOTTOM_Y, R * Math.cos(a)));
     }
 
-    /* edges: glowing tubes */
+    /* glowing prism edges (tubes) + vertex studs */
     const edgeMat = new THREE.MeshBasicMaterial({ color: NEON.brand, transparent: true, opacity: 0.72 });
-    for (let i = 0; i < n; i++) {
-        const a = verts[i];
-        const b = verts[(i + 1) % n];
+    const sideMat = new THREE.MeshBasicMaterial({ color: NEON.brand, transparent: true, opacity: 0.32 });
+    function tube(a, b, radius, mat) {
         const len = a.distanceTo(b);
-        const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 6), edgeMat);
-        edge.position.copy(a).add(b).multiplyScalar(0.5);
-        edge.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-        ringGroup.add(edge);
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 6), mat);
+        mesh.position.copy(a).add(b).multiplyScalar(0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        prism.add(mesh);
     }
-
-    /* vertex studs */
-    const studGeo = new THREE.OctahedronGeometry(0.12);
+    for (let i = 0; i < n; i++) {
+        tube(vertsTop[i], vertsTop[(i + 1) % n], 0.04, edgeMat);
+        tube(vertsBottom[i], vertsBottom[(i + 1) % n], 0.04, edgeMat);
+        tube(vertsTop[i], vertsBottom[i], 0.03, sideMat);
+    }
+    const studGeo = new THREE.OctahedronGeometry(0.11);
     const studMat = new THREE.MeshStandardMaterial({ color: NEON.brand, emissive: NEON.brand, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.4 });
-    verts.forEach(function (v) {
+    vertsTop.concat(vertsBottom).forEach(function (v) {
         const stud = new THREE.Mesh(studGeo, studMat);
         stud.position.copy(v);
-        ringGroup.add(stud);
+        prism.add(stud);
     });
 
-    /* faint inner decagon for depth */
-    const innerPts = verts.map(function (v) { return new THREE.Vector3(v.x * 0.74, RING_Y, v.z * 0.74); });
-    ringGroup.add(new THREE.LineLoop(
-        new THREE.BufferGeometry().setFromPoints(innerPts),
-        new THREE.LineBasicMaterial({ color: NEON.brand, transparent: true, opacity: 0.16 })
-    ));
-
-    /* -------------------- score balls on each side -------------------- */
+    /* -------------------- balls on each side (colour = score weight) -------------------- */
+    const apothem = R * Math.cos(Math.PI / n);
     const balls = [];
     const haloSprites = [];
     const beams = [];
@@ -221,30 +228,25 @@ export function create3D(container, data, opts) {
     const labelSprites = [];
 
     rows.forEach(function (row, i) {
-        const a = verts[i % n];
-        const b = verts[(i + 1) % n];
-        const mid = a.clone().add(b).multiplyScalar(0.5);
-        const outward = new THREE.Vector3(mid.x, 0, mid.z).normalize();
-        const sx = mid.x + outward.x * 0.55;
-        const sz = mid.z + outward.z * 0.55;
-        const baseY = RING_Y + 0.45 + (row.lost / maxLost) * 3.2;
-
-        const color = row.lost === 0 ? NEON.ok
-            : row.worst === 'high' ? NEON.high
-            : row.worst === 'medium' ? NEON.medium
-            : row.worst === 'low' ? NEON.low : NEON.info;
-        const rad = 0.27 + (row.lost / maxLost) * 0.3;
+        const midAngle = (i + 0.5) * Math.PI * 2 / n;
+        const nx = Math.sin(midAngle);
+        const nz = Math.cos(midAngle);
+        const t = Math.min(1, row.lost / maxLost);
+        const hue = weightHue(t) / 360;
+        const color = new THREE.Color().setHSL(hue, 0.82, 0.58);
+        const rad = 0.26 + t * 0.3;
+        const baseY = BOTTOM_Y + 0.45 + t * (H - 0.9);
 
         const ball = new THREE.Mesh(
             new THREE.SphereGeometry(rad, 24, 18),
             new THREE.MeshStandardMaterial({
-                color: color, emissive: color, emissiveIntensity: 0.65,
+                color: color, emissive: color, emissiveIntensity: 0.6,
                 roughness: 0.25, metalness: 0.35,
             })
         );
-        ball.position.set(sx, baseY, sz);
+        ball.position.set(nx * (apothem + 0.5), baseY, nz * (apothem + 0.5));
         ball.userData = { title: row.title, lost: row.lost };
-        ringGroup.add(ball);
+        prism.add(ball);
         balls.push(ball);
         ballBaseYs.push(baseY);
 
@@ -253,42 +255,40 @@ export function create3D(container, data, opts) {
         }));
         halo.position.copy(ball.position);
         halo.scale.set(rad * 5.6, rad * 5.6, 1);
-        ringGroup.add(halo);
+        prism.add(halo);
         haloSprites.push(halo);
 
-        /* glowing stalk from the side of the decagon up to the ball */
-        const lineGeo = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(mid.x, RING_Y, mid.z),
-            ball.position.clone(),
-        ]);
-        const beam = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({
-            color: color, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending,
-        }));
-        ringGroup.add(beam);
+        /* short beam from the face out to the ball */
+        const facePoint = new THREE.Vector3(nx * apothem, baseY, nz * apothem);
+        const beam = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([facePoint, ball.position.clone()]),
+            new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })
+        );
+        prism.add(beam);
         beams.push(beam);
 
+        /* name · points label above the ball */
         const label = textSprite((SHORT[row.title] || row.title) + ' · ' + row.lost, '#d9f4ff', 0.32, family);
-        const lx = sx + outward.x * 0.8;
-        const lz = sz + outward.z * 0.8;
+        const lx = nx * (apothem + 0.5);
+        const lz = nz * (apothem + 0.5);
         const labelOffset = rad + 0.42;
         label.position.set(lx, baseY + labelOffset, lz);
-        ringGroup.add(label);
+        prism.add(label);
         labelSprites.push({ sprite: label, x: lx, z: lz, offset: labelOffset });
     });
 
-    /* -------------------- score gem in the middle -------------------- */
-    const GEM_Y = 2.7;
+    /* -------------------- score gem inside the prism -------------------- */
     const gemGroup = new THREE.Group();
-    gemGroup.position.y = GEM_Y;
-    scene.add(gemGroup);
+    gemGroup.position.y = CENTER_Y;
+    prism.add(gemGroup);
 
     const gemHalo = new THREE.Sprite(new THREE.SpriteMaterial({
         map: glow, color: NEON.brand, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     }));
-    gemHalo.scale.set(5.0, 5.0, 1);
+    gemHalo.scale.set(4.4, 4.4, 1);
     gemGroup.add(gemHalo);
 
-    const gemGeo = new THREE.OctahedronGeometry(0.8, 0);
+    const gemGeo = new THREE.OctahedronGeometry(0.72, 0);
     const gem = new THREE.Mesh(gemGeo, new THREE.MeshStandardMaterial({
         color: 0x0a5c56, emissive: NEON.brand, emissiveIntensity: 0.75,
         roughness: 0.25, metalness: 0.4, flatShading: true,
@@ -298,15 +298,15 @@ export function create3D(container, data, opts) {
         new THREE.EdgesGeometry(gemGeo),
         new THREE.LineBasicMaterial({ color: 0xc4fff7, transparent: true, opacity: 0.5 })
     ));
-    gemGroup.add(new THREE.PointLight(NEON.brand, 18, 18));
+    gemGroup.add(new THREE.PointLight(NEON.brand, 16, 16));
 
     const scoreLabel = textSprite(data.score + ' / 100 · grade ' + data.grade, '#eaffff', 0.56, family);
-    scoreLabel.position.set(0, 1.75, 0);
-    gemGroup.add(scoreLabel);
+    scoreLabel.position.set(0, TOP_Y + 0.85, 0);
+    prism.add(scoreLabel);
 
     /* -------------------- controls -------------------- */
     const controls = new OrbitControls(camera, canvas);
-    controls.target.set(0, 2.4, 0);
+    controls.target.set(0, CENTER_Y, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 9;
@@ -383,19 +383,18 @@ export function create3D(container, data, opts) {
         if (!noMotion) {
             gem.rotation.y = t * 0.4;
             gem.rotation.x = Math.sin(t * 0.5) * 0.18;
-            gemGroup.position.y = GEM_Y + Math.sin(t * 1.3) * 0.08;
-            gemGroup.scale.setScalar(1 + Math.sin(t * 1.8) * 0.03);
-            ringGroup.rotation.y = t * 0.035;
+            gemGroup.position.y = CENTER_Y + Math.sin(t * 1.3) * 0.08;
+            prism.rotation.y = t * 0.035;
             stars.rotation.y = t * 0.006;
             balls.forEach(function (ball, i) {
-                ball.position.y = ballBaseYs[i] + Math.sin(t * 1.4 + i * 0.9) * 0.07;
+                ball.position.y = ballBaseYs[i] + Math.sin(t * 1.4 + i * 0.9) * 0.06;
                 haloSprites[i].position.copy(ball.position);
                 if (labelSprites[i]) {
                     labelSprites[i].sprite.position.set(labelSprites[i].x, ball.position.y + labelSprites[i].offset, labelSprites[i].z);
                 }
             });
             beams.forEach(function (beam, i) {
-                beam.material.opacity = 0.25 + 0.15 * Math.sin(t * 1.6 + i * 0.8);
+                beam.material.opacity = 0.28 + 0.16 * Math.sin(t * 1.6 + i * 0.8);
             });
         }
 

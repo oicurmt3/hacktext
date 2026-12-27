@@ -134,17 +134,15 @@
         const legend = document.createElement('ul');
         legend.className = 'chart3d-legend';
         legend.hidden = true;
-        data.groups.forEach(function (g) {
+        const legendLosts = data.groups.map(function (g) { return pointsLost(g.findings); });
+        const legendMax = Math.max.apply(null, legendLosts.concat([1]));
+        data.groups.forEach(function (g, gi) {
             const li = document.createElement('li');
             const dot = document.createElement('span');
             dot.className = 'legend-dot';
-            let worst = null;
-            SEV_ORDER.forEach(function (sev) {
-                if (!worst && (g.findings || []).some(function (f) { return f.severity === sev; })) worst = sev;
-            });
-            if (worst && worst !== 'info') dot.classList.add('sev-' + worst);
-            else if (!worst) dot.classList.add('legend-dot-ok');
-            li.append(dot, document.createTextNode((SHORT_GROUP[g.title] || g.title) + ' — ' + pointsLost(g.findings) + ' pts'));
+            const lt = Math.min(1, legendLosts[gi] / legendMax);
+            dot.style.background = 'hsl(' + (140 - 140 * lt) + ' 82% 58%)';
+            li.append(dot, document.createTextNode((SHORT_GROUP[g.title] || g.title) + ' — ' + legendLosts[gi] + ' pts'));
             legend.append(li);
         });
         section.append(legend);
