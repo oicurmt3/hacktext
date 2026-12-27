@@ -2717,7 +2717,7 @@ function run_snapshot_scan(array $snap, array $opts = []): array
         'blocked' => $blocked,
         'meta' => [
             'duration' => round(microtime(true) - $started, 2),
-            'note' => 'Browser snapshot (captured in your browser) + live TLS/certificate, DNS, open-port and AI checks. Not run: cookies (browser JS cannot read Set-Cookie), exposed files, security.txt, CORS, response stability, XML-RPC and active probes.',
+            'note' => 'Browser snapshot (captured in your browser) is analysed directly, plus live TLS/certificate, DNS, open-port, same-site crawl and AI checks. The crawl is fetched from the server, so Cloudflare may block linked pages even when your snapshot is fine. Not run: cookies (browser JS cannot read Set-Cookie), exposed files, security.txt, CORS, response stability, XML-RPC and active probes.',
         ],
     ];
 }

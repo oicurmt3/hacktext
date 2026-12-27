@@ -265,7 +265,7 @@ function discovery_link_allowed(string $url, string $baseDomain): bool
 /** Bounded breadth-first crawl within the registrable domain. */
 function discovery_crawl(array $ctx): array
 {
-    $out = ['pages' => [], 'truncated' => false, 'error' => ''];
+    $out = ['pages' => [], 'truncated' => false, 'error' => '', 'blocked' => 0, 'blocked_provider' => ''];
     $startUrl = normalize_url((string) ($ctx['final_url'] ?? ($ctx['url'] ?? '')));
     if ($startUrl === '') {
         $out['error'] = 'No URL to crawl.';
@@ -336,6 +336,16 @@ function discovery_crawl(array $ctx): array
         if ($ctype !== '' && !str_contains($ctype, 'html') && !str_contains($ctype, 'xhtml')) {
             continue;
         }
+        $blockedSig = function_exists('bot_block_signature')
+            ? bot_block_signature(['status' => $status, 'body' => $body, 'headers' => $headers])
+            : null;
+        if ($blockedSig !== null) {
+            $out['blocked']++;
+            if ($out['blocked_provider'] === '') {
+                $out['blocked_provider'] = (string) ($blockedSig['provider'] ?? 'Bot protection');
+            }
+            continue;
+        }
         $pages[] = ['url' => $final, 'title' => $titleOf($body), 'status' => $status, 'depth' => $depth];
         if ($depth < $maxDepth) {
             foreach (discovery_extract_links($body, $final) as $link) {
@@ -370,6 +380,8 @@ function discovery_run(array $ctx): array
         'pages' => [],
         'pages_truncated' => false,
         'pages_error' => '',
+        'pages_blocked' => 0,
+        'pages_blocked_provider' => '',
     ];
     if ($baseDomain === '') {
         $out['subdomains_error'] = 'No registrable domain to look up.';
@@ -395,6 +407,8 @@ function discovery_run(array $ctx): array
         $out['pages'] = $crawl['pages'];
         $out['pages_truncated'] = !empty($crawl['truncated']);
         $out['pages_error'] = (string) ($crawl['error'] ?? '');
+        $out['pages_blocked'] = (int) ($crawl['blocked'] ?? 0);
+        $out['pages_blocked_provider'] = (string) ($crawl['blocked_provider'] ?? '');
     } catch (Throwable $e) {
         $out['pages_error'] = 'Crawl failed.';
     }

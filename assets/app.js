@@ -251,6 +251,14 @@
             wrap.append(el('p', 'hint', 'Crawl: ' + discovery.pages_error));
         }
 
+        if (discovery.pages_blocked) {
+            const n = Number(discovery.pages_blocked) || 0;
+            const provider = discovery.pages_blocked_provider || 'Bot protection';
+            wrap.append(el('p', 'hint', provider + ' blocked ' + n + ' linked page' + (n === 1 ? '' : 's') +
+                ' while crawling; ' + (n === 1 ? 'it is' : 'they are') + ' not listed above. The submitted page is still analysed. ' +
+                'For a protected site, use browser capture or allowlist the scanner IP.'));
+        }
+
         if (discovery.subdomains_truncated || discovery.pages_truncated) {
             wrap.append(el('p', 'hint', 'Discovery stopped at its item/time limit.'));
         }

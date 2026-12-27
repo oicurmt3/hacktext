@@ -39,6 +39,10 @@ most places - the UI makes you confirm you have permission before every scan.
   Transparency logs plus a short DNS probe list, and a same-site crawl of up to
   60 pages (depth 3). Shown in its own Site discovery section, not scored, and
   included in the normal scan at no extra credit cost.
+  Crawled pages that hit a bot-protection block (for example a Cloudflare 403)
+  are excluded from Pages crawled and shown as a blocked-page count instead.
+  A browser snapshot supplies only the submitted page; linked pages are still
+  fetched live from the server, so Cloudflare can block those.
 
 ## Copy report & history
 

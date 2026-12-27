@@ -122,6 +122,9 @@ function sv_discovery(array $discovery): void
         <?php elseif (!empty($discovery['pages_error'])): ?>
             <p class="hint">Crawl: <?= e((string) $discovery['pages_error']) ?></p>
         <?php endif; ?>
+        <?php if (!empty($discovery['pages_blocked'])): $blocked = (int) $discovery['pages_blocked']; $blockedBy = (string) ($discovery['pages_blocked_provider'] ?? 'Bot protection'); ?>
+            <p class="hint"><?= e($blockedBy) ?> blocked <?= $blocked ?> linked page<?= $blocked === 1 ? '' : 's' ?> while crawling; <?= $blocked === 1 ? 'it is' : 'they are' ?> not listed above. The submitted page is still analysed. For a protected site, use browser capture or allowlist the scanner IP.</p>
+        <?php endif; ?>
         <?php if (!empty($discovery['subdomains_truncated']) || !empty($discovery['pages_truncated'])): ?>
             <p class="hint">Discovery stopped at its item/time limit.</p>
         <?php endif; ?>
