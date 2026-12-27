@@ -16,6 +16,54 @@ function stripe_configured(): bool
     return stripe_secret_key() !== '';
 }
 
+function stripe_webhook_secret(): string
+{
+    return trim((string) (stripe_settings()['webhook_secret'] ?? ''));
+}
+
+function stripe_webhook_url(): string
+{
+    return ht_base_url() . '/stripe-webhook.php';
+}
+
+/**
+ * Verify a Stripe webhook signature header (t=timestamp,v1=signature).
+ * Docs: https://docs.stripe.com/webhooks#verify-manually
+ */
+function stripe_verify_webhook(string $payload, string $signatureHeader, string $secret, ?int $now = null, int $tolerance = 300): bool
+{
+    if ($secret === '' || $signatureHeader === '') {
+        return false;
+    }
+    $timestamp = '';
+    $signatures = [];
+    foreach (explode(',', $signatureHeader) as $part) {
+        $bits = explode('=', trim($part), 2);
+        if (count($bits) !== 2) {
+            continue;
+        }
+        if ($bits[0] === 't') {
+            $timestamp = $bits[1];
+        } elseif ($bits[0] === 'v1') {
+            $signatures[] = $bits[1];
+        }
+    }
+    if (!preg_match('~^\d+$~', $timestamp) || $signatures === []) {
+        return false;
+    }
+    $now = $now ?? time();
+    if (abs($now - (int) $timestamp) > $tolerance) {
+        return false;
+    }
+    $expected = hash_hmac('sha256', $timestamp . '.' . $payload, $secret);
+    foreach ($signatures as $signature) {
+        if (hash_equals($expected, $signature)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /**
  * Use the dummy (test) checkout when Stripe is not configured, or when the
  * admin-saved stripe.test_mode is switched on.

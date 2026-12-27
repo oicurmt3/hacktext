@@ -137,6 +137,22 @@ If no Stripe secret key is saved (or the dummy-test toggle is on), `pay.php`
 uses a **dummy checkout** (`pay-test.php`) that simulates a successful payment —
 no money is charged. Save a real key with the toggle off to switch to live Checkout.
 
+### Stripe webhook and go-live checklist
+
+Stripe requires webhook fulfilment so a buyer who closes the browser after
+paying still gets their credits. In Stripe Dashboard → Developers → Webhooks,
+add `https://<your-domain>/hacktext/stripe-webhook.php`, select
+`checkout.session.completed` and `checkout.session.async_payment_succeeded`,
+then paste the endpoint's signing secret into the **Webhook signing secret**
+field in Admin → Payments.
+
+The webhook verifies the `Stripe-Signature` HMAC and timestamp before trusting
+the event, and credits are idempotent per Checkout Session id. Before taking
+live payments: use a restricted secret key (Checkout Sessions read + write),
+turn on automatic receipt emails (Settings → Business → Customer emails →
+Successful payments), set a statement descriptor and public business details
+in Stripe, and publish contact details, a refund policy and terms on the site.
+
 ### Buy Now (manual confirmation)
 
 Admin → Payments has a **Buy Now** setting: tick “Show the Buy Now button on the

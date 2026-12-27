@@ -17,10 +17,25 @@ render_head('Privacy policy');
     <h2>Scans, credits and payments</h2>
     <p>
         Each visitor gets one free scan. After that, scans are bought in packs
-        of <?= (int) stripe_credits() ?> for <?= e(stripe_price_label()) ?> through Stripe Checkout. Stripe handles the card
-        details; HackText never sees them. We store the Stripe Checkout session
-        id and your remaining scan count, tied to the <code>ht_visitor</code>
-        cookie.
+        of <?= (int) stripe_credits() ?> for <?= e(stripe_price_label()) ?>.
+        Card payments go through Stripe Checkout; Stripe handles the card
+        details and HackText never sees them. For Stripe payments we store the
+        Checkout session id and your remaining scan count, tied to the
+        <code>ht_visitor</code> cookie.
+    </p>
+    <p>
+        Alternatively, if the site offers a <strong>Buy Now</strong> button, it
+        takes you to the site owner’s hosted payment link (for example PayPal or
+        Stripe). HackText stores a pending payment claim with your visitor id,
+        amount and scan pack until the owner confirms the payment, then adds the
+        scans.
+    </p>
+    <p>
+        For paid orders only, the admin keeps an activity log of payment events
+        and paid scan credits: payment page clicks, provider responses, credits
+        granted/spent/refunded, and the paid scan’s URL, score and issue list
+        with its history id. Free scans are not logged. The log keeps the last
+        10,000 events and is not shown publicly.
     </p>
 
     <h2>What happens when you run a scan</h2>

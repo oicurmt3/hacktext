@@ -70,6 +70,7 @@ $config = [
     'stripe'      => [
         'secret_key' => '',
         'publishable_key' => '',
+        'webhook_secret' => '',
         'test_mode' => false,
         'price_cents' => 1000,
         'currency' => 'aud',

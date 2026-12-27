@@ -237,23 +237,51 @@ function visitor_refund_go(): void
 /** Add credits for a paid Stripe Checkout session (once only). */
 function visitor_credit_session(string $sessionId): bool
 {
+    return visitor_credit_session_for(visitor_id(), $sessionId);
+}
+
+/** Add credits for a paid Stripe Checkout session to a specific visitor (once only). */
+function visitor_credit_session_for(string $visitorId, string $sessionId): bool
+{
     $sessionId = trim($sessionId);
-    if ($sessionId === '') {
+    if ($sessionId === '' || !preg_match('~^[a-f0-9]{32}$~', $visitorId)) {
         return false;
     }
-    $added = visitor_update(static function (array &$rec) use ($sessionId): bool {
-        $done = is_array($rec['paid_sessions'] ?? null) ? $rec['paid_sessions'] : [];
-        if (in_array($sessionId, $done, true)) {
-            return false;
-        }
-        $rec['credits'] = (int) ($rec['credits'] ?? 0) + stripe_credits();
-        $done[] = $sessionId;
-        $rec['paid_sessions'] = array_slice($done, -50);
-        $pending = is_array($rec['pending_sessions'] ?? null) ? $rec['pending_sessions'] : [];
-        $rec['pending_sessions'] = array_values(array_filter($pending, static fn ($s) => $s !== $sessionId));
-        return true;
-    });
-    return $added === true;
+    $file = ht_visitors_file();
+    $dir = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $fp = @fopen($file, 'c+');
+    if ($fp === false) {
+        return false;
+    }
+    flock($fp, LOCK_EX);
+    $all = json_decode((string) stream_get_contents($fp), true);
+    if (!is_array($all)) {
+        $all = [];
+    }
+    $rec = array_merge(visitor_default_record(), is_array($all[$visitorId] ?? null) ? $all[$visitorId] : []);
+    $done = is_array($rec['paid_sessions'] ?? null) ? $rec['paid_sessions'] : [];
+    if (in_array($sessionId, $done, true)) {
+        flock($fp, LOCK_UN);
+        fclose($fp);
+        return false;
+    }
+    $rec['credits'] = (int) ($rec['credits'] ?? 0) + stripe_credits();
+    $done[] = $sessionId;
+    $rec['paid_sessions'] = array_slice($done, -50);
+    $pending = is_array($rec['pending_sessions'] ?? null) ? $rec['pending_sessions'] : [];
+    $rec['pending_sessions'] = array_values(array_filter($pending, static fn ($s) => $s !== $sessionId));
+    $rec['last_seen'] = time();
+    $all[$visitorId] = $rec;
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, (string) json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    fflush($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    return true;
 }
 
 function visitor_add_pending_session(string $sessionId): void

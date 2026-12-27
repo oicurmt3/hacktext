@@ -15,6 +15,18 @@ require __DIR__ . '/credits.php';
 
 date_default_timezone_set((string) ($GLOBALS['app_config']['timezone'] ?? 'Australia/Perth'));
 
+// Stripe requires payment pages to use HTTPS. Redirect public HTTP requests;
+// leave local development (localhost/127.0.0.1) alone.
+if (PHP_SAPI !== 'cli' && empty($_SERVER['HTTPS']) && (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') !== 'https') {
+    $publicHost = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    if ($publicHost !== '' && !preg_match('~^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$~i', $publicHost)) {
+        $publicHost = preg_replace('~[^A-Za-z0-9.\-:\[\]]~', '', $publicHost);
+        $publicHost = preg_replace('~:\d+$~', '', (string) $publicHost);
+        header('Location: https://' . $publicHost . (string) ($_SERVER['REQUEST_URI'] ?? '/'), true, 301);
+        exit;
+    }
+}
+
 // Admin login. Session files live in the server temp dir, outside the web root.
 if (session_status() === PHP_SESSION_NONE) {
     // The cookie gets an explicit expiry that matches the admin idle timeout.

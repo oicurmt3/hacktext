@@ -61,6 +61,7 @@ function stripe_settings(): array
     return [
         'secret_key' => trim((string) ($s['secret_key'] ?? '')),
         'publishable_key' => trim((string) ($s['publishable_key'] ?? '')),
+        'webhook_secret' => trim((string) ($s['webhook_secret'] ?? '')),
         'test_mode' => !empty($s['test_mode']),
         'price_cents' => max(1, (int) ($s['price_cents'] ?? 1000)),
         'currency' => $currency,

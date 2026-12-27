@@ -22,6 +22,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
         $cur = stripe_settings();
         $secret = trim(post_string('stripe_secret_key', 300));
         $pub = trim(post_string('stripe_publishable_key', 300));
+        $webhookSecret = trim(post_string('stripe_webhook_secret', 300));
         $price = trim(post_string('stripe_price', 20));
         $currency = strtolower(trim(post_string('stripe_currency', 8)));
         $credits = trim(post_string('stripe_credits', 8));
@@ -31,6 +32,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
             $error = 'That does not look like a Stripe secret key (it should start sk_live_ or sk_test_).';
         } elseif ($pub !== '' && !preg_match('~^pk_(live|test)_[A-Za-z0-9_]+$~', $pub)) {
             $error = 'That does not look like a Stripe publishable key (it should start pk_live_ or pk_test_).';
+        } elseif ($webhookSecret !== '' && !preg_match('~^whsec_[A-Za-z0-9_]+$~', $webhookSecret)) {
+            $error = 'That does not look like a Stripe webhook signing secret (it should start whsec_).';
         } elseif (!preg_match('~^\d+(?:\.\d{1,2})?$~', $price)) {
             $error = 'Enter the price as a number of dollars, for example 10 or 10.00.';
         } elseif (!preg_match('~^[a-z]{3}$~', $currency)) {
@@ -46,13 +49,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post_string('action', 20) =
                 $all['stripe'] = [
                     'secret_key' => $secret !== '' ? $secret : $cur['secret_key'],
                     'publishable_key' => $pub !== '' ? $pub : $cur['publishable_key'],
+                    'webhook_secret' => $webhookSecret !== '' ? $webhookSecret : $cur['webhook_secret'],
                     'test_mode' => $testMode,
                     'price_cents' => $cents,
                     'currency' => $currency,
                     'credits' => (int) $credits,
                 ];
                 if (app_settings_save($all)) {
-                    ht_activity_log('admin.settings_saved', ['area' => 'stripe', 'test_mode' => $testMode, 'price_cents' => $cents, 'currency' => $currency, 'credits' => (int) $credits, 'key_present' => ($secret !== '' || $cur['secret_key'] !== ''), 'key_updated' => $secret !== '']);
+                    ht_activity_log('admin.settings_saved', ['area' => 'stripe', 'test_mode' => $testMode, 'price_cents' => $cents, 'currency' => $currency, 'credits' => (int) $credits, 'key_present' => ($secret !== '' || $cur['secret_key'] !== ''), 'key_updated' => $secret !== '', 'webhook_present' => ($webhookSecret !== '' || $cur['webhook_secret'] !== ''), 'webhook_updated' => $webhookSecret !== '']);
                     header('Location: payments.php?saved=1');
                     exit;
                 }
@@ -138,6 +142,9 @@ render_head('Payment settings');
         <?php if ($live): ?>
             <strong>Status: LIVE.</strong> Stripe Checkout is taking real payments —
             <?= (int) $st['credits'] ?> scans for <?= e(stripe_price_label()) ?>.
+            <?php if ($st['webhook_secret'] === ''): ?>
+                <br><strong>Webhook not configured.</strong> Stripe requires webhooks to guarantee fulfilment — add the signing secret below.
+            <?php endif; ?>
         <?php elseif (stripe_configured()): ?>
             <strong>Status: TEST.</strong> The dummy test checkout is on — no real money is charged.
             Untick “Use dummy test checkout” to go live.
@@ -155,8 +162,9 @@ render_head('Payment settings');
             <label for="stripe_secret_key">Stripe secret key</label>
             <input type="password" id="stripe_secret_key" name="stripe_secret_key" value="" autocomplete="new-password"
                    placeholder="<?= $st['secret_key'] !== '' ? '•••••••• saved — leave blank to keep' : 'sk_live_… or sk_test_…' ?>">
-            <small class="hint">From the Stripe Dashboard → Developers → API keys. Leave blank to keep the current key.
-                Stored server-side in the protected <code>data/settings.json</code>.</small>
+            <small class="hint">From the Stripe Dashboard → Developers → API keys. Prefer a restricted secret key limited to
+                Checkout Sessions (read + write). Leave blank to keep the current key. Stored server-side in the protected
+                <code>data/settings.json</code>.</small>
         </div>
 
         <div class="field">
@@ -164,6 +172,15 @@ render_head('Payment settings');
             <input type="text" id="stripe_publishable_key" name="stripe_publishable_key" autocomplete="off"
                    value="<?= e($st['publishable_key']) ?>" placeholder="pk_live_… or pk_test_…">
             <small class="hint">Stored for reference. Checkout is hosted by Stripe, so this flow does not need it to take a payment.</small>
+        </div>
+
+        <div class="field">
+            <label for="stripe_webhook_secret">Webhook signing secret <span class="hint">(needed for automatic fulfilment)</span></label>
+            <input type="password" id="stripe_webhook_secret" name="stripe_webhook_secret" value="" autocomplete="new-password"
+                   placeholder="<?= $st['webhook_secret'] !== '' ? '•••••••• saved — leave blank to keep' : 'whsec_…' ?>">
+            <small class="hint">In the Stripe Dashboard → Developers → Webhooks, add an endpoint for
+                <code><?= e(stripe_webhook_url()) ?></code> and listen for <code>checkout.session.completed</code> and
+                <code>checkout.session.async_payment_succeeded</code>. Paste its signing secret here. Leave blank to keep the current one.</small>
         </div>
 
         <div class="field">
