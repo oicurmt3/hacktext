@@ -60,11 +60,25 @@
     }
 
     document.addEventListener('click', async function (e) {
-        const btn = e.target && e.target.closest ? e.target.closest('.finding-copy') : null;
-        if (!btn) return;
-        const ok = await T.copyText(btn.dataset.copy || '');
-        const original = btn.innerHTML;
-        btn.textContent = ok ? '✓' : '✗';
-        setTimeout(function () { btn.innerHTML = original; }, 1200);
+        if (!e.target || !e.target.closest) return;
+
+        const copyBtn = e.target.closest('.finding-copy');
+        if (copyBtn) {
+            const ok = await T.copyText(copyBtn.dataset.copy || '');
+            const original = copyBtn.innerHTML;
+            copyBtn.textContent = ok ? '✓' : '✗';
+            setTimeout(function () { copyBtn.innerHTML = original; }, 1200);
+            return;
+        }
+
+        const shareBtn = e.target.closest('.finding-share');
+        if (shareBtn) {
+            const text = T.FINDING_SHARE_QUESTION + '\n\n' + (shareBtn.dataset.copy || '');
+            const result = await T.shareText('HackText finding', text);
+            if (result === 'shared' || result === 'cancelled') return;
+            const original = shareBtn.innerHTML;
+            shareBtn.textContent = result === 'copied' ? '✓' : '✗';
+            setTimeout(function () { shareBtn.innerHTML = original; }, 1200);
+        }
     });
 })();

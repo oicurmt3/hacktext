@@ -106,6 +106,12 @@
         return lines.join('\n');
     }
 
+    const FINDING_SHARE_QUESTION = 'Can you verify and evaluate this HackText finding and its suggested fix — is it accurate or could it be a false positive (the scanner can only see what a site sends a browser)? Then give your own finding and fix if needed.';
+
+    function findingShareText(f) {
+        return FINDING_SHARE_QUESTION + '\n\n' + findingCopyText(f);
+    }
+
     async function copyText(text) {
         try {
             await navigator.clipboard.writeText(text);
@@ -126,6 +132,20 @@
     }
 
     const SHARE_QUESTION = 'Can you analyse this HackText security & privacy report for me? Please verify and evaluate its findings and suggested fixes — flag anything that may be a false positive (the scanner can only see what a site sends a browser, so server-side protections may be invisible from outside). Then give your own findings and suggested fixes.';
+
+    /** Web Share with a clipboard fallback. Returns 'shared' | 'cancelled' | 'copied' | 'failed'. */
+    async function shareText(title, text) {
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: title, text: text });
+                return 'shared';
+            } catch (e) {
+                if (e && e.name === 'AbortError') return 'cancelled';
+            }
+        }
+        const ok = await copyText(text);
+        return ok ? 'copied' : 'failed';
+    }
 
     /* ---------------- PDF export ---------------- */
 
@@ -245,8 +265,11 @@
         buildRecommendations: buildRecommendations,
         buildReportText: buildReportText,
         findingCopyText: findingCopyText,
+        findingShareText: findingShareText,
         copyText: copyText,
+        shareText: shareText,
         SHARE_QUESTION: SHARE_QUESTION,
+        FINDING_SHARE_QUESTION: FINDING_SHARE_QUESTION,
         buildReportPdf: buildReportPdf,
         downloadPdf: downloadPdf,
     };

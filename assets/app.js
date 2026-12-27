@@ -138,12 +138,31 @@
         return btn;
     }
 
+    function findingShareButton(f) {
+        const btn = el('button', 'finding-share');
+        btn.type = 'button';
+        btn.title = 'Share this finding';
+        btn.setAttribute('aria-label', 'Share finding: ' + f.title);
+        btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 3v12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+        btn.addEventListener('click', async function (e) {
+            e.stopPropagation();
+            const result = await T.shareText('HackText finding — ' + f.title, T.findingShareText(f));
+            if (result === 'shared' || result === 'cancelled') return;
+            btn.textContent = result === 'copied' ? '✓' : '✗';
+            setTimeout(function () {
+                btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 3v12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+            }, 1200);
+        });
+        return btn;
+    }
+
     function renderFinding(f) {
         const li = el('li', 'finding sev-' + f.severity);
         const head = el('div', 'f-head');
         head.append(el('span', 'badge sev-' + f.severity, SEV_LABEL[f.severity] || f.severity));
         head.append(el('span', null, f.title));
         head.append(findingCopyButton(f));
+        head.append(findingShareButton(f));
         li.append(head);
         if (f.detail) li.append(el('div', 'f-detail', f.detail));
         if (f.caveat) {
@@ -219,6 +238,7 @@
                 head.append(el('span', 'badge sev-' + r.severity, SEV_LABEL[r.severity] || r.severity));
                 head.append(el('span', null, T.aiClean(r.title)));
                 head.append(findingCopyButton(r));
+                head.append(findingShareButton(r));
                 li.append(head);
                 if (r.detail) li.append(el('div', 'f-detail', T.aiClean(r.detail)));
                 if (r.fix) {
